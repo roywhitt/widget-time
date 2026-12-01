@@ -4,253 +4,627 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Horloge LED</title>
+<title>Maison à idées</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root{color-scheme:dark}
-  html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden}
-  canvas{display:block;width:100%;height:100%;cursor:crosshair}
+:root{color-scheme:dark;--fg:#f2efe9;--mute:rgba(242,239,233,.55);--acc:#ff5b2e;--fs:12px}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Inter Tight","Helvetica Neue",Arial,sans-serif;font-size:var(--fs);color:var(--fg)}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}
+#w{position:absolute;inset:0;border-radius:6px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:default}
+/* bulle de l'idée au survol */
+#tip{position:absolute;max-width:min(60%,22em);padding:.45em .7em;background:rgba(22,20,26,.86);border-radius:.5em;line-height:1.3;pointer-events:none;
+  opacity:0;transform:translate(-50%,-100%) translateY(.3em);transition:opacity .2s,transform .2s;white-space:normal;box-shadow:0 .3em 1em rgba(0,0,0,.25)}
+#tip.show{opacity:1;transform:translate(-50%,-100%)}
+#tip small{display:block;color:var(--mute);font-size:.78em;margin-top:.25em;letter-spacing:.04em}
+/* barre du bas */
+#ui{position:absolute;left:.6em;right:.6em;bottom:.55em;display:flex;align-items:center;gap:.5em;pointer-events:none}
+.pill{pointer-events:auto;height:2.1em;min-width:2.1em;border-radius:1.05em;background:rgba(22,20,26,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;opacity:.55;transition:opacity .25s,background .25s,width .35s}
+#w:hover .pill{opacity:.9}
+.pill:hover{opacity:1!important;background:rgba(22,20,26,.8)}
+#plus{font-size:1.25em;line-height:1;transition:transform .3s}
+#plus.open{transform:rotate(45deg);color:var(--acc)}
+#bar{pointer-events:auto;flex:0 1 0;width:0;overflow:hidden;height:2.1em;border-radius:1.05em;background:rgba(22,20,26,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;transition:flex-basis .35s cubic-bezier(.3,.7,.2,1),padding .35s;padding:0}
+#bar.open{flex-basis:min(24em,70%);padding:0 .9em}
+#inp{width:100%;outline:none;caret-color:var(--acc)}
+#inp::placeholder{color:var(--mute)}
+#count{margin-left:auto;pointer-events:auto;padding:0 .8em;font-size:.85em;letter-spacing:.06em;color:var(--fg);cursor:pointer}
+/* liste */
+#list{position:absolute;right:.6em;bottom:3.1em;width:min(22em,calc(100% - 1.2em));max-height:calc(100% - 4em);overflow-y:auto;scrollbar-width:none;background:rgba(22,20,26,.88);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:.7em;padding:.4em 0;opacity:0;transform:translateY(.5em);pointer-events:none;transition:opacity .25s,transform .25s}
+#list.open{opacity:1;transform:none;pointer-events:auto}
+#list::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:flex-start;gap:.7em;padding:.5em .9em;cursor:default;transition:background .15s}
+.row:hover{background:rgba(255,255,255,.06)}
+.row .d{width:.55em;height:.55em;border-radius:50%;flex:none;margin-top:.35em}
+.row .t{flex:1;line-height:1.3}
+.row .x{opacity:0;color:var(--mute);cursor:pointer;transition:opacity .15s}
+.row:hover .x{opacity:1}
+.row .x:hover{color:var(--acc)}
+.empty{padding:.6em .9em;color:var(--mute)}
+#toast{position:absolute;left:50%;top:.7em;transform:translate(-50%,-.4em);background:rgba(22,20,26,.88);padding:.4em .8em;border-radius:1em;font-size:.9em;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:var(--acc);margin-left:.6em;cursor:pointer}
+
+#w{border-radius:10px}
+#bar.open{flex-basis:min(34em,82%)}
+#pal{display:flex;gap:.32em;flex:none;margin-right:.7em}
+.sw{width:.85em;height:.85em;border-radius:50%;background:var(--c);cursor:pointer;opacity:.5;transition:opacity .2s,transform .2s,box-shadow .2s}
+.sw:hover{opacity:.85;transform:scale(1.15)}
+.sw.on{opacity:1;transform:scale(1.2);box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 0 .7em var(--c)}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<div id="w">
+  <canvas id="c"></canvas>
+  <div id="tip"></div>
+  <div id="list"></div>
+  <div id="ui">
+    <button class="pill" id="plusBtn" title="Ajouter une idée"><span id="plus">+</span></button>
+    <div id="bar"><span id="pal"></span><input id="inp" placeholder="Une idée…" maxlength="300" autocomplete="off"></div>
+    <button class="pill" id="count" title="Toutes les idées"></button>
+  </div>
+  <div id="toast"></div>
+</div>
 <script>
 (() => {
-  // ---- Options via l'URL : ?color=00aaff&seconds=0&h12=1 ----
-  const q = new URLSearchParams(location.search);
-  const HEX = (q.get('color') || 'ffffff').replace('#','');
-  const RGB = [0,2,4].map(i => parseInt(HEX.substr(i,2),16) || 255);
-  const SHOW_SEC = q.get('seconds') === '1';
-  const H12 = q.get('h12') === '1';
-  // Ouvert directement (pas dans Notion) : fond sombre pour voir l'horloge
-  let framed = true; try { framed = window.self !== window.top; } catch(e) {}
-  const BG = q.get('bg');
-  if (BG) document.body.style.background = BG === 'none' ? 'transparent' : '#' + BG.replace('#','');
-  else if (!framed) document.body.style.background = '#191919';
-  const col = a => `rgba(${RGB[0]},${RGB[1]},${RGB[2]},${a})`;
+// =====================================================================
+//  Maison à idées — chaque idée est une aura de lumière autour de la maison
+//  Réglages : ?code=…  (Notion via /api/idees)  ·  ?api=…workers.dev&key=…  ·  ?t=21:30  ?speed=600  ?demo=1
+// =====================================================================
+const Q = new URLSearchParams(location.search);
+const API = (Q.get('api') || '').replace(/\/$/, ''), KEY = Q.get('key') || '';
+const DEMO = Q.get('demo') === '1', FIX_T = Q.get('t'), SPEED = +(Q.get('speed') || 0);
+let framed = true; try { framed = window.self !== window.top; } catch(e) {}
+if (!framed) document.documentElement.style.background = '#191919';
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const HX = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hashStr = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
 
-  // ---- Police 5x7 ----
-  const F = {
-    0:[" ### ","#   #","#  ##","# # #","##  #","#   #"," ### "],
-    1:["  #  "," ##  ","  #  ","  #  ","  #  ","  #  "," ### "],
-    2:[" ### ","#   #","    #","   # ","  #  "," #   ","#####"],
-    3:["#####","   # ","  #  ","   # ","    #","#   #"," ### "],
-    4:["   # ","  ## "," # # ","#  # ","#####","   # ","   # "],
-    5:["#####","#    ","#### ","    #","    #","#   #"," ### "],
-    6:["  ## "," #   ","#    ","#### ","#   #","#   #"," ### "],
-    7:["#####","    #","   # ","  #  "," #   "," #   "," #   "],
-    8:[" ### ","#   #","#   #"," ### ","#   #","#   #"," ### "],
-    9:[" ### ","#   #","#   #"," ####","    #","   # "," ##  "]
+// =====================================================================
+//  Données + synchronisation (identique au parc : Notion, ou Cloudflare, ou l'appareil)
+// =====================================================================
+const LS = { get(k){ try { return JSON.parse(localStorage.getItem('parc_' + k)); } catch(e) { return null; } }, set(k, v){ try { localStorage.setItem('parc_' + k, JSON.stringify(v)); } catch(e) {} } };
+const NOTION = Q.get('notion') || (location.hostname.endsWith('.vercel.app') ? '/api/idees' : Q.get('code') ? 'https://disque-widget.vercel.app/api/idees' : '');
+const CODE = Q.get('code') || '';
+let ideas = (NOTION && !DEMO ? LS.get('nideas') : LS.get('ideas')) || [], updated = LS.get('updated') || 0, pending = false, saveT, notionPending = 0;
+const url = () => API + '/sync?doc=idees&key=' + encodeURIComponent(KEY);
+function persist(){
+  if (NOTION){ LS.set('nideas', ideas); return; }
+  updated = Date.now(); LS.set('ideas', ideas); LS.set('updated', updated);
+  if (!API || DEMO) return;
+  pending = true; clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try { const r = await fetch(url(), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ideas, updated }) }); if (!r.ok) throw 0; pending = false; }
+    catch(e){ setTimeout(() => pending && persist(), 8000); }
+  }, 800);
+}
+const NH = () => Object.assign({ 'Content-Type': 'application/json' }, CODE ? { 'x-key': CODE } : {});
+async function nreq(method, body, q = ''){
+  const r = await fetch(NOTION + q, { method, headers: NH(), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  if (r.status === 401){ toast('Code d’accès refusé : ajoute &code=… au lien'); throw 0; }
+  if (!r.ok) throw 0; return r.json();
+}
+// les idées gardées seulement dans ce navigateur (ancien parc) sont envoyées une fois dans la base Notion
+const isNotionId = id => /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(String(id));
+async function migrate(){
+  let left = (LS.get('ideas') || []).filter(i => i && i.t && !isNotionId(i.id));
+  if (!left.length) return;
+  let sent = 0; notionPending++;
+  try {
+    for (const i of left.slice()){
+      const hx = i.c || COLS[i.id], body = { title: i.t, x: i.x ?? null, y: i.y ?? null };
+      if (/^#[0-9a-f]{6}$/i.test(hx || '')) body.color = hx;
+      const row = await nreq('POST', body);
+      if (row && row.id && body.color) setCol(row.id, body.color);
+      left = left.filter(z => z !== i); LS.set('ideas', left); sent++;
+    }
+  } catch(e) { toast('Envoi des anciennes idées interrompu, on réessaiera'); }
+  notionPending--;
+  if (sent) toast(sent + (sent > 1 ? ' anciennes idées envoyées' : ' ancienne idée envoyée') + ' dans Notion');
+}
+async function pull(){
+  if (DEMO) return;
+  if (NOTION){
+    if (notionPending) return;
+    try {
+      const rows = await nreq('GET'), before = new Map(ideas.map(i => [i.id, i])), next = [];
+      for (const row of rows){
+        const old = before.get(row.id);
+        const idea = { id: row.id, t: row.title || 'Sans titre', url: row.url, x: row.x, y: row.y, c: row.color || row.couleur || COLS[row.id] || (old && old.c) };
+        // jamais placée (ou placée par l'ancien parc hors du jardin) : on lui trouve une place
+        if (row.x == null || row.y == null ){ const pl = place(idea); idea.x = pl.x; idea.y = pl.y; nreq('PATCH', { id: row.id, x: pl.x, y: pl.y }).catch(() => {}); }
+        if (old && drag && drag.id === old.id){ idea.x = old.x; idea.y = old.y; }
+        next.push(idea); if (!old && ideas.length) arrive(idea);
+      }
+      ideas = next.concat(ideas.filter(i => String(i.id).startsWith('tmp')));
+      LS.set('nideas', ideas); renderList();
+    } catch(e) {}
+    return;
+  }
+  if (!API || pending) return;
+  try { const r = await fetch(url(), { cache:'no-store' }); if (!r.ok) throw 0; const j = await r.json();
+    if ((j.updated || 0) > updated && Array.isArray(j.ideas)){
+      const before = new Set(ideas.map(i => i.id));
+      ideas = j.ideas.map(i => ({ ...i })); updated = j.updated; LS.set('ideas', ideas); LS.set('updated', updated);
+      ideas.forEach(i => { if (!before.has(i.id)) arrive(i); }); renderList();
+    } else if (!j.updated && ideas.length) persist();
+  } catch(e) {}
+}
+
+// =====================================================================
+//  Heure et lumière (jour → nuit, heure réelle)
+// =====================================================================
+const T0 = performance.now();
+function hourNow(){
+  const d = new Date(), real = d.getHours() + d.getMinutes()/60 + d.getSeconds()/3600;
+  const fx = FIX_T ? +FIX_T.split(':')[0] + (+(FIX_T.split(':')[1]||0))/60 : null;
+  if (SPEED) return ((fx ?? real) + (performance.now() - T0)/1000 * SPEED / 3600) % 24;
+  return fx ?? real;
+}
+// palette de la scène à chaque moment de la journée (d'après ton illustration pour le jour)
+const P = {
+  night:  { skyT:'#0d1019', skyB:'#1e2233', fog:'#2a3046', grd:'#181c28', grdF:'#232838', wall:'#3c3e4a', wallS:'#2c2e39', roof:'#07090e', tree:'#3a4052', bush:'#2e3343', n:1 },
+  dawn:   { skyT:'#8d93b4', skyB:'#ebc8b6', fog:'#d9c2bd', grd:'#a8a3a9', grdF:'#8f8c97', wall:'#cbbdb4', wallS:'#a99d99', roof:'#20242f', tree:'#5f6474', bush:'#6c6f7d', n:.35 },
+  day:    { skyT:'#d0d0c0', skyB:'#d8d8ca', fog:'#dcdccf', grd:'#b4b8b8', grdF:'#979ca2', wall:'#d2cdc2', wallS:'#b8b2a8', roof:'#1d232d', tree:'#5d6267', bush:'#80858a', n:0 },
+  golden: { skyT:'#d9c7a6', skyB:'#f1d9bb', fog:'#ecd4b8', grd:'#b6a99b', grdF:'#958a83', wall:'#dbc6ad', wallS:'#b9a48f', roof:'#1f222a', tree:'#5f5d62', bush:'#7d7672', n:.08 },
+  dusk:   { skyT:'#3c3b5c', skyB:'#c98d8a', fog:'#8a7187', grd:'#5f5c6d', grdF:'#4c4a5b', wall:'#857d88', wallS:'#6a6372', roof:'#0d0f16', tree:'#3d4052', bush:'#45475a', n:.7 },
+};
+const KEYS = [[0,'night'],[6,'night'],[7.4,'dawn'],[9.5,'day'],[16,'day'],[17.3,'golden'],[18.6,'dusk'],[20,'night'],[24,'night']];
+function look(h){
+  let i = 0; while (h >= KEYS[i+1][0]) i++;
+  const a = P[KEYS[i][1]], b = P[KEYS[i+1][1]], t = (h - KEYS[i][0]) / (KEYS[i+1][0] - KEYS[i][0]), o = {};
+  for (const k in a) o[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], t) : mix(HX(a[k]), HX(b[k]), t);
+  return o;
+}
+
+// =====================================================================
+//  Les auras : une couleur et une taille propres à chaque idée
+// =====================================================================
+const AURA = ['#ffe94a','#ff6fae','#4fd2ff','#a35cff','#2fe06a','#ff8f3a','#ff4fd8','#6f8dff','#ff9ad0','#ff5b6e'];
+const PAL = [['#ffe94a','jaune'],['#ff8f3a','orange'],['#ff5b6e','rouge'],['#ff6fae','rose'],['#ff4fd8','magenta'],['#a35cff','violet'],['#6f8dff','bleu'],['#4fd2ff','cyan'],['#2fe06a','vert']];
+let COLS = LS.get('cols') || {};
+const setCol = (id, hex) => { COLS[id] = hex; LS.set('cols', COLS); };
+const auraOf = i => { const h = hashStr(i.t || i.id), hx = i.c || COLS[i.id]; return { col: HX(/^#[0-9a-f]{6}$/i.test(hx || '') ? hx : AURA[Math.floor(h * AURA.length) % AURA.length]), size: .85 + hashStr((i.t || '') + 's') * .55, ph: h * 6.28, trail: hashStr((i.t || '') + 'tr') < .28 }; };
+const ST = new Map(), st = id => { if (!ST.has(id)) ST.set(id, { born: -9, gone: null, hov: 0 }); return ST.get(id); };
+function arrive(i){ st(i.id).born = performance.now() / 1000; }
+function newIdea(text){ const i = { t: text, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }; Object.assign(i, place(i)); return i; }
+// =====================================================================
+//  Toile
+// =====================================================================
+const cv = $('c'), ctx = cv.getContext('2d');
+const BG = document.createElement('canvas'), bg = BG.getContext('2d');   // décor fixe (refait toutes les quelques minutes)
+const GR = document.createElement('canvas'), gr = GR.getContext('2d');
+const FG = document.createElement('canvas'), fg = FG.getContext('2d');   // buissons devant les auras
+const AU = document.createElement('canvas'), au = AU.getContext('2d');   // calque des auras (demi-résolution)
+const FILTER_OK = (() => { try { au.filter = 'blur(2px)'; return au.filter === 'blur(2px)'; } catch(e) { return false; } })();   // grain
+let W = 0, H = 0, dpr = 1, G = {}, bgKey = '', trees = [], bushes = [];
+function geom(){
+  const yB = H * .7, u = Math.min(H * .62, W * .42), cx = W * .5;
+  G = { yB, u, cx, hz: H * .56,
+    L0: cx - .78 * u, L1: cx - .04 * u, Lap: cx - .41 * u, yE: yB - .46 * u, yA: yB - .94 * u, Rap: cx + .6 * u, R1: cx + .86 * u,
+    lamp: { x: cx - .2 * u, top: yB - .5 * u, foot: yB + .16 * u } };
+  // arbres hachurés à gauche et à droite, buissons au premier plan (toujours les mêmes)
+  const R = (n, a = 0) => hashStr('arbre' + n + a);
+  trees = []; const side = (from, to, n) => { for (let k = 0; k < n; k++){ const f = (k + .5) / n; trees.push({ x: lerp(from, to, f) + (R(k, from) - .5) * W * .04, w: (.09 + R(k, 1) * .06) * Math.max(W, H * 2.6), h: H * (.42 + R(k, 2) * .28), seed: k + from }); } };
+  side(-W * .02, Math.max(W * .3, G.L0 - u * .35), Math.max(2, Math.round(W / 260)));
+  side(Math.min(W * .7, G.R1 + u * .35), W * 1.02, Math.max(2, Math.round(W / 300)));
+  bushes = []; for (let k = 0; k < Math.max(4, Math.round(W / 190)); k++){ const x = (k + .3 + R(k, 7) * .4) / Math.max(4, Math.round(W / 190)) * W;
+    if (Math.abs(x - cx) < u * .7) continue; bushes.push({ x, y: lerp(H * .8, H * 1.02, R(k, 8)), r: H * (.05 + R(k, 6) * .06) }); }
+  bushes.push({ x: G.Lap + u * .1, y: yB + u * .03, r: u * .09 }, { x: G.R1 - u * .05, y: yB + u * .01, r: u * .12 }, { x: G.R1 + u * .12, y: yB + u * .02, r: u * .07 });
+}
+// texture de traits fins, comme les arbres de ton dessin
+function hatchShape(c, shape, col, dens, len, seed){
+  c.save(); c.beginPath(); shape(c); c.clip();
+  const [x0, y0, x1, y1] = shape.box; let s = seed * 9301;
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  c.strokeStyle = rgb(col, .9); c.lineWidth = .7;
+  for (let k = 0; k < dens; k++){ const x = lerp(x0, x1, r()), y = lerp(y0, y1, r()), l = len * (.4 + r()); c.globalAlpha = .25 + r() * .6;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - .5) * 1.2, y - l); c.stroke(); }
+  c.restore(); c.globalAlpha = 1;
+}
+function housePath(c){ const g = G; c.moveTo(g.L0, g.yB); c.lineTo(g.L0, g.yE); c.lineTo(g.Lap, g.yA); c.lineTo(g.Rap, g.yA + g.u * .02); c.lineTo(g.R1 + g.u * .04, g.yE + g.u * .03); c.lineTo(g.R1, g.yB); c.closePath(); }
+function drawBG(L){
+  const c = bg, g = G; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  // ciel
+  let gd = c.createLinearGradient(0, 0, 0, g.hz); gd.addColorStop(0, rgb(L.skyT)); gd.addColorStop(1, rgb(L.skyB)); c.fillStyle = gd; c.fillRect(0, 0, W, g.hz + 2);
+  // sol : un plan clair qui s'éloigne
+  gd = c.createLinearGradient(0, g.hz, 0, H); gd.addColorStop(0, rgb(mix(L.skyB, L.grd, .5))); gd.addColorStop(.35, rgb(L.grd)); gd.addColorStop(1, rgb(L.grdF)); c.fillStyle = gd; c.fillRect(0, g.hz, W, H - g.hz);
+  // ligne d'arbres lointaine, noyée dans la brume
+  c.fillStyle = rgb(mix(L.tree, L.fog, .72)); c.beginPath(); c.moveTo(0, g.hz + 2);
+  for (let x = 0; x <= W; x += 8) c.lineTo(x, g.hz - H * (.03 + .03 * Math.sin(x * .021) + .02 * Math.sin(x * .057 + 2)));
+  c.lineTo(W, g.hz + 2); c.fill();
+  // arbres hachurés
+  for (const t of trees){ const top = g.hz - t.h, base = g.hz + H * .05;
+    const shape = cc => { cc.ellipse(t.x, top + t.h * .42, t.w * .5, t.h * .48, 0, 0, Math.PI * 2); cc.ellipse(t.x - t.w * .18, top + t.h * .62, t.w * .38, t.h * .34, 0, 0, Math.PI * 2); cc.ellipse(t.x + t.w * .2, top + t.h * .58, t.w * .36, t.h * .36, 0, 0, Math.PI * 2); };
+    shape.box = [t.x - t.w * .6, top - 4, t.x + t.w * .6, top + t.h * .98];
+    c.fillStyle = rgb(mix(L.tree, L.fog, .45), .35); c.beginPath(); shape(c); c.fill();
+    hatchShape(c, shape, L.tree, Math.round(t.w * t.h / 34), H * .05, t.seed + 1);
+    c.strokeStyle = rgb(L.tree, .55); c.lineWidth = 1.2; c.beginPath(); c.moveTo(t.x, top + t.h * .7); c.lineTo(t.x, base); c.stroke(); }
+  // brume au pied des arbres
+  gd = c.createLinearGradient(0, g.hz - H * .22, 0, g.hz + H * .12); gd.addColorStop(0, rgb(L.fog, 0)); gd.addColorStop(.6, rgb(L.fog, .55)); gd.addColorStop(1, rgb(L.fog, 0)); c.fillStyle = gd; c.fillRect(0, g.hz - H * .22, W, H * .34);
+  // la maison
+  const u = g.u;
+  c.fillStyle = rgb(L.wallS); c.beginPath(); c.rect(g.L1, g.yE, g.R1 - g.L1, g.yB - g.yE); c.fill();               // façade longue
+  c.fillStyle = rgb(mix(L.wallS, L.wall, .5)); c.fillRect(g.L1 + u * .06, g.yB - u * .26, u * .55, u * .26);            // petite avancée
+  c.fillStyle = rgb(mix(L.roof, L.wallS, .35)); c.fillRect(g.L1 + u * .04, g.yB - u * .285, u * .59, u * .03);
+  c.fillStyle = rgb(L.roof); c.beginPath(); c.moveTo(g.Lap, g.yA); c.lineTo(g.Rap, g.yA + u * .02); c.lineTo(g.R1 + u * .05, g.yE + u * .03); c.lineTo(g.L1 - u * .01, g.yE + u * .01); c.closePath(); c.fill();  // toit
+  c.fillStyle = rgb(mix(L.roof, [255, 255, 255], .06)); c.beginPath(); c.moveTo(g.Rap, g.yA + u * .02); c.lineTo(g.R1 + u * .05, g.yE + u * .03); c.lineTo(g.Rap - u * .1, g.yE + u * .02); c.closePath(); c.fill();
+  // pignon de droite (petit triangle clair sous le toit)
+  c.fillStyle = rgb(L.wall); c.beginPath(); c.moveTo(g.Rap - u * .02, g.yA + u * .1); c.lineTo(g.R1, g.yE + u * .05); c.lineTo(g.R1, g.yB); c.lineTo(g.R1 - u * .1, g.yB); c.lineTo(g.R1 - u * .1, g.yE + u * .06); c.closePath(); c.fill();
+  // cheminée en briques
+  const chx = g.Rap - u * .22, chy = g.yA - u * .06;
+  c.fillStyle = rgb(mix(L.wallS, L.roof, .3)); c.fillRect(chx, chy, u * .07, u * .16);
+  c.fillStyle = rgb(mix([150, 52, 52], L.roof, L.n * .6)); c.fillRect(chx - u * .006, chy - u * .025, u * .082, u * .03);
+  c.strokeStyle = rgb(mix([110, 30, 30], L.roof, L.n * .6), .8); c.lineWidth = .6; for (let k = 0; k < 3; k++){ c.beginPath(); c.moveTo(chx, chy - u * .018 + k * u * .009); c.lineTo(chx + u * .075, chy - u * .018 + k * u * .009); c.stroke(); }
+  // pignon de gauche (devant)
+  c.fillStyle = rgb(L.wall); c.beginPath(); c.moveTo(g.L0, g.yB); c.lineTo(g.L0, g.yE); c.lineTo(g.Lap, g.yA); c.lineTo(g.L1, g.yE); c.lineTo(g.L1, g.yB); c.closePath(); c.fill();
+  gd = c.createLinearGradient(g.L0, 0, g.L1, 0); gd.addColorStop(0, rgb(L.wallS, .35)); gd.addColorStop(1, rgb(L.wall, 0)); c.fillStyle = gd; c.fill();
+  c.strokeStyle = rgb(L.roof, .9); c.lineWidth = Math.max(1.5, u * .012); c.beginPath(); c.moveTo(g.L0 - u * .015, g.yE + u * .01); c.lineTo(g.Lap, g.yA - u * .006); c.lineTo(g.L1 + u * .015, g.yE + u * .01); c.stroke();
+  // voile de brume général, plus fort au loin
+  gd = c.createLinearGradient(0, 0, 0, H); gd.addColorStop(0, rgb(L.fog, .12)); gd.addColorStop(.55, rgb(L.fog, .22)); gd.addColorStop(1, rgb(L.fog, 0)); c.fillStyle = gd; c.fillRect(0, 0, W, H);
+}
+function tuft(c, b, col, seed){
+  let q = seed * 7919 + 13; const r = () => (q = (q * 9301 + 49297) % 233280) / 233280;
+  const n = Math.round(b.r * 7);
+  c.lineWidth = .7;
+  for (let k = 0; k < n; k++){
+    const bx = b.x + (r() - .5) * b.r * .7, a = -Math.PI / 2 + (r() - .5) * 2.1 * (r() * .5 + .5), l = b.r * (.5 + r() * .9) * (1 - Math.abs(a + Math.PI / 2) * .3);
+    c.strokeStyle = rgb(col, .35 + r() * .55);
+    c.beginPath(); c.moveTo(bx, b.y); c.quadraticCurveTo(bx + Math.cos(a) * l * .4, b.y + Math.sin(a) * l * .6, bx + Math.cos(a) * l, b.y + Math.sin(a) * l); c.stroke();
+  }
+}
+function drawFG(L){
+  const c = fg; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  for (const b of bushes){ const gd = c.createRadialGradient(b.x, b.y - b.r * .4, 0, b.x, b.y - b.r * .4, b.r); gd.addColorStop(0, rgb(mix(L.bush, L.grd, .4), .45)); gd.addColorStop(1, rgb(L.bush, 0));
+    c.fillStyle = gd; c.beginPath(); c.ellipse(b.x, b.y - b.r * .4, b.r * .8, b.r * .6, 0, 0, Math.PI * 2); c.fill(); tuft(c, b, L.bush, Math.round(b.x * 3 + b.y)); }
+}
+function buildGrain(){ GR.width = GR.height = 180; const im = gr.createImageData(180, 180); for (let i = 0; i < im.data.length; i += 4){ const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } gr.putImageData(im, 0, 0); }
+
+// fenêtres et porte, avec leurs petits points de couleur
+const WIN = [ // [x, y, w, h] en unités de maison, couleur du point
+  { x: -.555, y: -.66, w: .1, h: .13, dots: ['#ffb02e', '#4f7dff'] },
+  { x: -.565, y: -.33, w: .12, h: .2, dots: ['#ff2fc0'] },
+  { x: .36, y: -.29, w: .13, h: .29, dots: ['#ff9a1f'], door: true },
+  { x: .66, y: -.62, w: .03, h: .12, dots: [] }, { x: .73, y: -.3, w: .035, h: .12, dots: [] }, { x: .8, y: -.33, w: .03, h: .1, dots: [] } ];
+function drawWindows(c, L, t){
+  const g = G, u = g.u, night = L.n;
+  for (const wn of WIN){
+    const x = g.cx + wn.x * u, y = g.yB + wn.y * u, w = wn.w * u, h = wn.h * u, slit = !wn.dots.length && !wn.door;
+    const lit = slit ? [205, 45, 60] : wn.door ? mix([255, 105, 105], [255, 80, 90], night) : mix([200, 196, 190], [40, 36, 70], night);
+    c.fillStyle = rgb(lit, slit ? .95 : 1); c.fillRect(x, y, w, h);
+    c.strokeStyle = wn.door ? rgb([255, 150, 150], .9) : rgb(mix([210, 220, 60], [120, 255, 200], night), .8); c.lineWidth = 1; c.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    wn.dots.forEach((dc, k) => { const col = HX(dc), dx = x + w * (wn.dots.length > 1 ? .35 + k * .3 : .5), dy = y + h * (wn.door ? .4 : .58) - k * h * .12, r = Math.min(w, h) * (wn.door ? .22 : .2) * (1 + .08 * Math.sin(t * 1.3 + k));
+      const gg = c.createRadialGradient(dx, dy, 0, dx, dy, r * 2.4); gg.addColorStop(0, rgb(mix(col, [255, 255, 255], .25), 1)); gg.addColorStop(.4, rgb(col, .95)); gg.addColorStop(1, rgb(col, 0));
+      c.fillStyle = gg; c.beginPath(); c.arc(dx, dy, r * 2.4, 0, Math.PI * 2); c.fill(); });
+    if (wn.door){ c.fillStyle = rgb([255, 160, 140], .8); c.fillRect(x - w * .08, y + h, w * 1.16, u * .012); c.fillStyle = '#2fd36a'; c.fillRect(x + w * 1.25, y + h * .45, w * .22, h * .09); }
+    if (night > .3 && !slit){ const gg = c.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.max(w, h) * 1.4); const col = wn.door ? [255, 110, 120] : [255, 214, 140];
+      gg.addColorStop(0, rgb(col, .28 * night)); gg.addColorStop(1, rgb(col, 0)); const R2 = Math.max(w, h) * 1.4; c.fillStyle = gg; c.fillRect(x + w / 2 - R2, y + h / 2 - R2, R2 * 2, R2 * 2); }
+  }
+}
+function drawLamp(c, L, t){
+  const l = G.lamp, u = G.u, on = clamp(L.n * 1.6 + .25, 0, 1);
+  c.strokeStyle = rgb(mix([40, 160, 90], [20, 60, 40], L.n)); c.lineWidth = Math.max(1.2, u * .008); c.beginPath(); c.moveTo(l.x, l.foot); c.lineTo(l.x, l.top); c.stroke();
+  const r = u * .028, gg = c.createRadialGradient(l.x, l.top, 0, l.x, l.top, r * (4 + 2.5 * on));
+  gg.addColorStop(0, rgb([255, 250, 200], 1)); gg.addColorStop(.18, rgb([250, 245, 120], .9 * on + .3)); gg.addColorStop(1, rgb([250, 240, 120], 0));
+  c.fillStyle = gg; c.beginPath(); c.arc(l.x, l.top, r * (4 + 2.5 * on), 0, Math.PI * 2); c.fill();
+}
+
+// =====================================================================
+//  Animation
+// =====================================================================
+// =====================================================================
+//  La scène comprise par zones : fenêtre, porte, toit, façade, lampadaire, brume, sol
+// =====================================================================
+const POS = new Map(); let hoverId = null, MX = -1, MY = -1, specks = [];
+const ZC = document.createElement('canvas').getContext('2d');   // juste pour tester « ce point est-il dans le toit ? »
+let ROOF, WALL, HOUSE;
+function scenePaths(){
+  const g = G, u = g.u;
+  ROOF = new Path2D(); ROOF.moveTo(g.Lap, g.yA); ROOF.lineTo(g.Rap, g.yA + u * .02); ROOF.lineTo(g.R1 + u * .05, g.yE + u * .03); ROOF.lineTo(g.L1 - u * .01, g.yE + u * .01); ROOF.closePath();
+  ROOF.rect(g.Rap - u * .226, g.yA - u * .085, u * .082, u * .1);   // cheminée
+  WALL = new Path2D(); WALL.moveTo(g.L0, g.yB); WALL.lineTo(g.L0, g.yE); WALL.lineTo(g.Lap, g.yA); WALL.lineTo(g.L1, g.yE); WALL.lineTo(g.L1, g.yB); WALL.closePath();
+  WALL.rect(g.L1, g.yE + u * .02, g.R1 - g.L1, g.yB - g.yE - u * .02);
+  HOUSE = new Path2D(); HOUSE.moveTo(g.L0, g.yB); HOUSE.lineTo(g.L0, g.yE); HOUSE.lineTo(g.Lap, g.yA); HOUSE.lineTo(g.Rap, g.yA + u * .02); HOUSE.lineTo(g.R1 + u * .04, g.yE + u * .03); HOUSE.lineTo(g.R1, g.yB); HOUSE.closePath();
+  g.wins = WIN.map(w => ({ x: g.cx + w.x * u, y: g.yB + w.y * u, w: w.w * u, h: w.h * u, door: !!w.door, slit: !w.dots.length && !w.door }));
+}
+const inP = (p, x, y) => p && ZC.isPointInPath(p, x, y);
+function zoneAt(x, y){
+  const g = G, u = g.u; if (!u) return { z: 'sol' };
+  for (const w of g.wins){ const pad = Math.max(u * .04, 9); if (x > w.x - pad && x < w.x + w.w + pad && y > w.y - pad && y < w.y + w.h + pad) return { z: w.door ? 'porte' : 'fenetre', el: w }; }
+  if (Math.hypot(x - g.lamp.x, y - g.lamp.top) < Math.max(u * .07, 14)) return { z: 'lampe' };
+  if (inP(ROOF, x, y) || inP(ROOF, x, y + u * .03)) return { z: 'toit' };
+  if (inP(HOUSE, x, y)) return { z: 'facade' };
+  if (y < g.hz - H * .02) return { z: 'brume' };
+  return { z: 'sol' };
+}
+const elKey = zn => zn.el ? 'w' + G.wins.indexOf(zn.el) : zn.z;
+// une nouvelle idée va de préférence là où il n'y a encore personne
+function place(idea){
+  const g = G; if (!g.u) return { x: +rnd(.3, .7).toFixed(4), y: +rnd(.7, .9).toFixed(4) };
+  const others = ideas.filter(i => i.id !== idea.id && i.x != null), u = g.u;
+  const cnt = {}, used = new Set();
+  for (const o of others){ const zn = zoneAt(o.x * W, o.y * H); cnt[zn.z] = (cnt[zn.z] || 0) + 1; used.add(elKey(zn)); }
+  const cand = () => { const r = Math.random();
+    if (r < .3) return [rnd(W * .12, W * .88), rnd(g.yB + (H - g.yB) * .15, H * .93)];
+    if (r < .45){ const ws = g.wins.filter(w => !w.slit || Math.random() < .3), w = ws[Math.floor(Math.random() * ws.length)]; return [w.x + w.w / 2, w.y + w.h / 2]; }
+    if (r < .58) return [lerp(g.Lap, g.Rap, rnd(.15, .85)), lerp(g.yA, g.yE, rnd(.25, .7))];
+    if (r < .68) return [rnd(g.L1 + u * .1, g.R1 - u * .15), rnd(g.yE + u * .1, g.yB - u * .1)];
+    if (r < .76) return [g.lamp.x, g.lamp.top];
+    return [Math.random() < .5 ? rnd(W * .05, g.L0 - u * .2) : rnd(g.R1 + u * .2, W * .95), rnd(H * .2, g.hz - H * .06)];
   };
-
-  // Colonnes de départ de chaque chiffre (grille de 27 colonnes)
-  const DIGIT_X = [0, 6, 16, 22];
-  const COLON_X = 13, COLS = 27, ROWS = SHOW_SEC ? 8.7 : 7;
-
-  const cv = document.getElementById('c');
-  const ctx = cv.getContext('2d');
-  let W=0,H=0,DPR=1,cell=0,ox=0,oy=0,sprite=null;
-
-  // ---- Points ----
-  const dots = []; // {x,y,digit,b,target,delay,flash}
-  for (let d=0; d<4; d++)
-    for (let r=0; r<7; r++)
-      for (let c=0; c<5; c++)
-        dots.push({gx:DIGIT_X[d]+c, gy:r, d, r, c, b:0, t:0, delay:0, flash:0, tw:Math.random()*6.28});
-  const colon = [{gx:COLON_X,gy:2},{gx:COLON_X,gy:4}];
-  const secB = new Array(60).fill(0);
-  const particles = [];
-
-  let shown = [-1,-1,-1,-1];
-  let start = performance.now();
-  let intro = true;
-  let mouse = {x:-999,y:-999};
-  let sweepT = -10, nextSweep = 2.6;
-  let glitch = 0, nextGlitch = 9 + Math.random()*10;
-  let lastSec = -1;
-
-  function resize(){
-    DPR = Math.min(window.devicePixelRatio||1, 3);
-    W = innerWidth; H = innerHeight;
-    cv.width = W*DPR; cv.height = H*DPR;
-    ctx.setTransform(DPR,0,0,DPR,0,0);
-    const pad = Math.min(W,H)*0.03;
-    cell = Math.min((W-2*pad)/COLS, (H-2*pad)/ROWS);
-    ox = (W - COLS*cell)/2;
-    oy = (H - ROWS*cell)/2;
-    // Sprite de halo pré-rendu
-    const s = Math.ceil(cell*3.2*DPR);
-    sprite = document.createElement('canvas');
-    sprite.width = sprite.height = s;
-    const g = sprite.getContext('2d');
-    const grd = g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
-    grd.addColorStop(0, col(0.55));
-    grd.addColorStop(0.25, col(0.22));
-    grd.addColorStop(0.6, col(0.05));
-    grd.addColorStop(1, col(0));
-    g.fillStyle = grd; g.fillRect(0,0,s,s);
+  let best = null, bs = -1e9;
+  for (let k = 0; k < 90; k++){
+    const [x, y] = cand(), zn = zoneAt(x, y);
+    const near = others.length ? Math.min(...others.map(o => Math.hypot(o.x * W - x, (o.y * H - y) * 1.6))) : W;
+    const score = -(cnt[zn.z] || 0) * (zn.z === 'sol' ? .55 : 1) - (zn.el && used.has(elKey(zn)) ? 4 : 0) + Math.min(near / (W * .14), 1) * 1.2 + Math.random() * .35;
+    if (score > bs){ bs = score; best = { x: +clamp(x / W, .02, .98).toFixed(4), y: +clamp(y / H, .02, .98).toFixed(4) }; }
   }
-  addEventListener('resize', resize);
-  cv.addEventListener('pointermove', e => { mouse.x=e.clientX; mouse.y=e.clientY; });
-  cv.addEventListener('pointerleave', () => { mouse.x=mouse.y=-999; });
-  cv.addEventListener('click', () => { sweepT = now(); burstAll(); });
-
-  const now = () => (performance.now()-start)/1000;
-
-  function digitsNow(){
-    const d = new Date();
-    let h = d.getHours();
-    if (H12) h = h%12 || 12;
-    const m = d.getMinutes();
-    return { ds:[Math.floor(h/10), h%10, Math.floor(m/10), m%10], s:d.getSeconds(), ms:d.getMilliseconds() };
-  }
-
-  function setDigit(i, v, t, isIntro){
-    const g = F[v];
-    for (const p of dots){
-      if (p.d !== i) continue;
-      const on = g[p.r][p.c] === '#' ? 1 : 0;
-      if (on === p.t && !isIntro) continue;
-      p.t = on;
-      if (isIntro){
-        // apparition en pluie : de gauche à droite + aléatoire
-        p.delay = t + 0.25 + p.gx*0.035 + Math.random()*0.5;
-      } else {
-        // cascade du haut vers le bas
-        p.delay = t + p.r*0.05 + Math.random()*0.06;
+  return best;
+}
+// ---- forme de chaque idée (toujours la même pour une même idée)
+const SH = new Map();
+function rng(seed){ let a = Math.floor(seed * 4294967295) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shapeOf(i){
+  const k = i.id + '|' + i.t; if (SH.has(k)) return SH.get(k);
+  const r = rng(hashStr(k)), v = r();
+  const o = { kind: v < .5 ? 'nappe' : v < .78 ? 'coulee' : 'pastille', lobes: [], rot: (r() - .5) * .5, stretch: .8 + r() * .9, bend: (r() - .5) * 1.6, len: .5 + r() * .6, leaf: r() < .5, sz: .75 + r() * .5 };
+  for (let j = 0; j < 4; j++) o.lobes.push({ m: 2 + j, a: (.22 - j * .04) * (.5 + r()), ph: r() * 6.28, sp: (.1 + r() * .2) * (r() < .5 ? -1 : 1) });
+  SH.set(k, o); return o;
+}
+// contour organique : un cercle déformé par quelques ondulations lentes
+function blobPath(c, cx, cy, rx, ry, sh, t, wob = 1){
+  const N = 28, P = [];
+  for (let j = 0; j < N; j++){ const a = j / N * Math.PI * 2; let d = 1; for (const l of sh.lobes) d += l.a * wob * Math.sin(a * l.m + l.ph + t * l.sp);
+    const x0 = Math.cos(a) * rx * d, y0 = Math.sin(a) * ry * d; P.push([cx + x0 * Math.cos(sh.rot) - y0 * Math.sin(sh.rot) * .4, cy + y0 + x0 * Math.sin(sh.rot) * .4]); }
+  c.beginPath(); c.moveTo((P[0][0] + P[N - 1][0]) / 2, (P[0][1] + P[N - 1][1]) / 2);
+  for (let j = 0; j < N; j++){ const p = P[j], q = P[(j + 1) % N]; c.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); }
+  c.closePath();
+}
+// coulée : une traînée qui s'amincit, de l'idée vers sa voisine (ou vers le premier plan)
+function streamPath(c, pts, w0){
+  const L = [], R = [];
+  for (let j = 0; j < pts.length; j++){ const p = pts[j], q = pts[Math.min(j + 1, pts.length - 1)], o = pts[Math.max(j - 1, 0)];
+    let nx = -(q[1] - o[1]), ny = q[0] - o[0]; const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n;
+    const f = j / (pts.length - 1), w = w0 * (1 - f * .82) * (.7 + .3 * Math.sin(f * 3.2 + 1));
+    L.push([p[0] + nx * w, p[1] + ny * w * .5]); R.push([p[0] - nx * w, p[1] - ny * w * .5]); }
+  c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const p of L) c.lineTo(p[0], p[1]); for (let j = R.length - 1; j >= 0; j--) c.lineTo(R[j][0], R[j][1]); c.closePath();
+}
+function soft(c, px){ if (FILTER_OK) c.filter = px > .3 ? `blur(${px.toFixed(1)}px)` : 'none'; }
+const ell = (c, x, y, rx, ry) => { c.beginPath(); c.ellipse(x, y, Math.max(rx, .1), Math.max(ry, .1), 0, 0, Math.PI * 2); };
+function drawAuras(L, t){
+  const c = au, k = AU.width / W, night = L.n, g = G, u = g.u;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.filter = 'none'; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, AU.width, AU.height);
+  c.setTransform(k, 0, 0, k, 0, 0);
+  POS.clear();
+  const n = ideas.length, base = Math.min(W * .12, H * .5) * (n <= 3 ? 1.2 : n >= 12 ? .8 : 1);
+  // position de rendu : elle glisse doucement vers son ancre (centre de la fenêtre, de la porte, du lampadaire…)
+  const C = ideas.map(i => {
+    const s = st(i.id), x0 = i.x * W, y0 = i.y * H, zn = zoneAt(x0, y0);
+    let ax = x0, ay = y0; if (zn.el){ ax = zn.el.x + zn.el.w / 2; ay = zn.el.y + zn.el.h / 2; } else if (zn.z === 'lampe'){ ax = g.lamp.x; ay = g.lamp.top; }
+    if (s.px == null){ s.px = ax; s.py = ay; }
+    const sp = drag && drag.id === i.id ? .35 : .12; s.px += (ax - s.px) * sp; s.py += (ay - s.py) * sp;
+    const base0 = auraOf(i).col; if (!s.col) s.col = base0.slice(); s.tcol = base0;
+    return { i, s, zn, x: s.px, y: s.py };
+  });
+  // collision pendant qu'on traîne une idée : elle prend peu à peu la couleur de celle qu'elle touche
+  if (drag && drag.moved){ const D = C.find(o => o.i.id === drag.id); drag.touch = null;
+    if (D){ let bd = 1e9; for (const o of C){ if (o === D) continue; const d = Math.hypot(o.x - D.x, (o.y - D.y) * 1.5); if (d < base * 1.05 && d < bd){ bd = d; drag.touch = o.i.id; D.s.tcol = mix(auraOf(D.i).col, o.s.col, .5); } } } }
+  for (const o of C) for (let q = 0; q < 3; q++) o.s.col[q] += (o.s.tcol[q] - o.s.col[q]) * .1;
+  const order = C.slice().sort((a, b) => (a.zn.z === 'sol') - (b.zn.z === 'sol') || a.y - b.y);
+  for (const o of order){
+    const { i, s, zn, x, y } = o, sh = shapeOf(i), born = clamp((t - s.born) / 1.6, 0, 1), gone = s.gone ? clamp(1 - (t - s.gone) / .5, 0, 1) : 1;
+    s.hov += ((hoverId === i.id ? 1 : 0) - s.hov) * .15;
+    const depth = clamp((y - g.yB) / (H - g.yB), 0, 1), grow = (born < 1 ? 1 - Math.pow(1 - born, 3) : 1) * gone * (1 + .1 * s.hov);
+    const R = base * sh.sz * (zn.z === 'sol' ? .75 + .55 * depth : .85) * grow;
+    if (R < 1) continue;
+    const col = s.col, light = mix(col, [255, 255, 255], .45), al = .8 + .2 * s.hov, br = .75 + .25 * night;
+    const pts = [], z = zn.z; let tipY = y - R * .45;
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = rgb(col);
+    if (z === 'fenetre' || z === 'porte'){
+      const w = zn.el, cx = w.x + w.w / 2, cy = w.y + w.h / 2;
+      // le halo autour, la vitre qui prend la couleur, un cœur plus clair
+      c.globalAlpha = .45 * al * br; soft(c, R * .3 * k); ell(c, cx, cy, w.w * 1.6 + R * .45, w.h * .9 + R * .3); c.fill();
+      c.globalAlpha = .96; soft(c, .8 * k); c.fillRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+      c.globalAlpha = .9; c.fillStyle = rgb(light); soft(c, w.w * .2 * k); ell(c, cx, cy + w.h * .08, Math.min(w.w, w.h) * .3, Math.min(w.w, w.h) * .3); c.fill(); c.fillStyle = rgb(col);
+      if (z === 'porte'){
+        // la lumière sort par la porte et s'étale sur le sol devant
+        const yb = w.y + w.h, far = Math.min(H * 1.02, yb + (H - yb) * .9);
+        c.globalAlpha = .55 * al; soft(c, R * .22 * k); c.beginPath(); c.moveTo(w.x + 1, yb); c.lineTo(w.x + w.w - 1, yb); c.lineTo(cx + R * 1.5, far); c.lineTo(cx - R * 1.3, far); c.closePath(); c.fill();
+        c.globalAlpha = .7 * al; soft(c, R * .15 * k); blobPath(c, cx + R * .05, yb + (far - yb) * .55, R * 1.05, R * .32, sh, t); c.fill();
+        pts.push([cx, yb + (far - yb) * .5, R * .7]);
+      } else if (w.y + w.h > g.yE){
+        c.globalAlpha = .45 * al; soft(c, R * .2 * k); blobPath(c, cx, g.yB + R * .12, R * .8, R * .22, sh, t); c.fill();
       }
-      p.pending = true;
+      pts.push([cx, cy, Math.max(w.w, w.h) * .9 + 6, 1]); tipY = w.y - 4;
+    } else if (z === 'toit'){
+      // elle « explose » sur le toit : la tôle noire se colore, et ça déborde dans le ciel
+      c.globalAlpha = .38 * al * br; soft(c, R * .5 * k); ell(c, x, y, R * 1.5, R * .95); c.fill();
+      c.save(); c.clip(ROOF); c.globalAlpha = .88 * al; soft(c, R * .2 * k); blobPath(c, x, y, R * 1.35, R * .7, sh, t); c.fill();
+      c.globalAlpha = .55; c.fillStyle = rgb(light); soft(c, R * .15 * k); blobPath(c, x, y, R * .55, R * .3, sh, t + 2); c.fill(); c.restore();
+      pts.push([x, y, R * .9, 1]); tipY = y - R * .6;
+    } else if (z === 'facade'){
+      c.save(); c.clip(WALL); c.globalAlpha = .72 * al; soft(c, R * .25 * k); blobPath(c, x, y, R * .85, R * .6, sh, t); c.fill(); c.restore();
+      c.globalAlpha = .45 * al; soft(c, R * .2 * k); blobPath(c, x, g.yB + R * .1, R * .9, R * .22, sh, t + 1); c.fill();
+      pts.push([x, y, R * .8, 1]); tipY = y - R * .5;
+    } else if (z === 'lampe'){
+      // le lampadaire prend la couleur de l'idée, et éclaire le sol à son pied
+      const l = g.lamp;
+      c.globalAlpha = .6 * al * br; soft(c, R * .3 * k); ell(c, l.x, l.top, R * .7, R * .7); c.fill();
+      c.globalAlpha = .28 * al; soft(c, R * .2 * k); c.beginPath(); c.moveTo(l.x - R * .1, l.top); c.lineTo(l.x + R * .1, l.top); c.lineTo(l.x + R * 1.1, l.foot); c.lineTo(l.x - R * 1.1, l.foot); c.closePath(); c.fill();
+      c.globalAlpha = .7 * al; soft(c, R * .15 * k); blobPath(c, l.x, l.foot, R * 1.1, R * .3, sh, t); c.fill();
+      c.globalAlpha = .95; c.fillStyle = rgb(light); soft(c, 2 * k); ell(c, l.x, l.top, u * .03, u * .03); c.fill();
+      pts.push([l.x, l.top, R * .45, 1], [l.x, l.foot, R * .6]); tipY = l.top - R * .4;
+    } else if (z === 'brume'){
+      // une lumière perdue dans la brume des arbres
+      c.globalAlpha = .5 * al * br; soft(c, R * .55 * k); ell(c, x, y, R * 1.2, R * 1.05); c.fill();
+      c.globalAlpha = .45; c.fillStyle = rgb(light); soft(c, R * .3 * k); ell(c, x, y, R * .4, R * .4); c.fill();
+      pts.push([x, y, R * .8, 1]); tipY = y - R * .7;
+    } else if (sh.kind === 'coulee'){
+      let tgt = null, bd = 1e9; for (const q of C){ if (q === o) continue; const d = Math.hypot(q.x - x, (q.y - y) * 2); if (d < bd && d < W * .4){ bd = d; tgt = q; } }
+      const tx = tgt ? tgt.x : x + sh.bend * W * .15, ty = tgt ? Math.max(tgt.y, g.yB) : Math.min(H * 1.05, y + H * .5 * sh.len);
+      const mx = (x + tx) / 2 + (ty - y) * sh.bend * .8 + Math.sin(t * .2 + sh.rot * 9) * R * .2, my = (y + ty) / 2 - (tx - x) * sh.bend * .15, P = [];
+      for (let j = 0; j <= 22; j++){ const f = j / 22 * (tgt ? 1.15 : 1), v = 1 - f; P.push([v * v * x + 2 * v * f * mx + f * f * tx, v * v * y + 2 * v * f * my + f * f * ty]); }
+      c.globalAlpha = al * .85; soft(c, R * .1 * k); streamPath(c, P, R * .55); c.fill();
+      c.globalAlpha = al; soft(c, R * .1 * k); blobPath(c, x, y, R * .9, R * .36, sh, t); c.fill();
+      c.globalAlpha = .45; c.fillStyle = rgb(light); soft(c, R * .15 * k); blobPath(c, x, y, R * .4, R * .16, sh, t + 3); c.fill();
+      pts.push([x, y, R * .9]); P.filter((_, j) => j % 5 === 0).forEach(q => pts.push([q[0], q[1], R * .45]));
+    } else if (sh.kind === 'pastille'){
+      const rx = R * .32, ry = R * .12;
+      c.globalAlpha = .4 * al; soft(c, R * .2 * k); ell(c, x, y, rx * 1.6, ry * 2); c.fill();
+      c.globalAlpha = .95; soft(c, 3 * k); c.beginPath();
+      if (sh.leaf){ c.moveTo(x - rx, y + ry * .2); c.quadraticCurveTo(x - rx * .1, y - ry * 1.9, x + rx * 1.15, y - ry * .2); c.quadraticCurveTo(x, y + ry * 1.6, x - rx, y + ry * .2); } else blobPath(c, x, y, rx, ry, sh, t, .4);
+      c.fill(); pts.push([x, y, Math.max(rx * 1.3, 14)]);
+    } else {
+      const rx = R * sh.stretch * 1.25, ry = R * .42;
+      c.globalAlpha = al * .5; soft(c, R * .3 * k); blobPath(c, x, y, rx * 1.15, ry * 1.2, sh, t); c.fill();
+      c.globalAlpha = al; soft(c, R * .09 * k); blobPath(c, x, y, rx, ry, sh, t); c.fill();
+      c.globalAlpha = .5; c.fillStyle = rgb(light); soft(c, R * .12 * k); blobPath(c, x - rx * .1, y - ry * .1, rx * .45, ry * .45, sh, t * 1.3 + 2, 1.4); c.fill();
+      pts.push([x, y, R], [x - rx * .55, y, R * .6], [x + rx * .55, y, R * .6]);
     }
+    POS.set(i.id, { x, y, r: R, pts, tipY, z });
   }
-
-  function spawn(x,y,n,spd){
-    for (let k=0;k<n;k++){
-      const a = Math.random()*Math.PI*2, v = (0.4+Math.random())*spd;
-      particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-spd*0.6,life:1,s:0.12+Math.random()*0.18});
-    }
-  }
-  function burstAll(){
-    for (const p of dots) if (p.t) { p.flash = 1; if (Math.random()<0.3) spawn(p.gx+0.5,p.gy+0.5,1,2); }
-  }
-
-  function rr(x,y,w,h,r){
-    ctx.beginPath();
-    ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
-    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
-  }
-
-  let prev = 0;
-  function frame(){
-    const t = now(), dt = Math.min(0.05, t-prev); prev = t;
-    const {ds, s, ms} = digitsNow();
-
-    // Changements de chiffres
-    for (let i=0;i<4;i++){
-      if (ds[i] !== shown[i]){ setDigit(i, ds[i], t, intro); shown[i] = ds[i]; }
-    }
-    intro = false;
-
-    // Balayage lumineux périodique
-    if (t > nextSweep){ sweepT = t; nextSweep = t + 9 + Math.random()*5; }
-    const sweepPos = (t - sweepT) * 34 - 8;  // en colonnes
-    // Glitch occasionnel
-    glitch = Math.max(0, glitch - dt);
-    // Changement de minute : flash + étincelles
-    if (s !== lastSec){
-      if (s === 0 && lastSec !== -1){ sweepT = t; burstAll(); }
-      lastSec = s;
-    }
-
-    ctx.clearRect(0,0,W,H);
-
-    const size = cell*0.8, off = (cell-size)/2, rad = cell*0.2;
-    const mx = (mouse.x-ox)/cell, my = (mouse.y-oy)/cell;
-    const glows = [];
-
-    for (const p of dots){
-      if (p.pending && t >= p.delay){
-        p.pending = false;
-        if (p.t){ p.flash = 1; if (Math.random()<0.45) spawn(p.gx+0.5,p.gy+0.5,2,2.4); }
-      }
-      const target = p.pending ? (p.b>0.5?1:0) : p.t;
-      // allumage rapide, extinction plus lente (rémanence)
-      p.b += (target - p.b) * (target > p.b ? 18 : 6) * dt;
-      p.flash = Math.max(0, p.flash - dt*2.2);
-
-      // boosts : balayage, souris, scintillement
-      const dx = p.gx + p.gy*0.45 - sweepPos;
-      const sweep = Math.exp(-(dx*dx)/3.5);
-      const md = Math.hypot(p.gx+0.5-mx, p.gy+0.5-my);
-      const hover = Math.max(0, 1 - md/3.2);
-      p.tw += dt*(1.3+Math.random()*0.4);
-      const twinkle = 0.015*Math.sin(p.tw);
-
-      const base = 0.075 + twinkle + sweep*0.22 + hover*0.3;
-      let a = Math.max(base, p.b*(0.92 + p.flash*0.08)) ;
-      const gl = p.b*(0.75 + p.flash*0.9 + sweep*0.6 + hover*0.5);
-
-      let gx = p.gx;
-      if (glitch > 0 && ((p.gy*7 + Math.floor(t*30)) % 5 === 0)) gx += (Math.random()<0.5?-1:1)*0.6;
-
-      const x = ox + gx*cell, y = oy + p.gy*cell;
-      ctx.fillStyle = col(Math.min(1,a));
-      rr(x+off, y+off, size, size, rad); ctx.fill();
-      if (p.flash > 0.02 && p.b > 0.3){
-        ctx.fillStyle = `rgba(255,255,255,${p.flash*0.7})`;
-        rr(x+off, y+off, size, size, rad); ctx.fill();
-      }
-      if (gl > 0.03) glows.push([x+cell/2, y+cell/2, Math.min(1.4, gl)]);
-    }
-
-    // Deux-points : pulsation sur la seconde
-    const pulse = 0.2 + 0.8 * (0.5 + 0.5*Math.cos(t * Math.PI)); // respiration lente (2 s)
-    for (const c of colon){
-      const x = ox + c.gx*cell, y = oy + c.gy*cell;
-      ctx.fillStyle = col(Math.max(0.075, pulse));
-      rr(x+off, y+off, size, size, rad); ctx.fill();
-      glows.push([x+cell/2, y+cell/2, pulse*0.9]);
-    }
-
-    // Barre des secondes
-    if (SHOW_SEC){
-      const sy = oy + 8.25*cell, span = COLS*cell, step = span/60, ds2 = step*0.62;
-      for (let i=0;i<60;i++){
-        const target = i < s ? 0.75 : (i === s ? 1 : 0);
-        secB[i] += (target - secB[i]) * (target > secB[i] ? 14 : 4) * dt;
-        const cur = i === s ? 0.55 + 0.45*Math.sin(t*10) : 0;
-        const a = Math.max(0.08, secB[i], cur);
-        const x = ox + i*step + (step-ds2)/2;
-        ctx.fillStyle = col(a);
-        rr(x, sy, ds2, ds2, ds2*0.25); ctx.fill();
-        if (i === s) glows.push([x+ds2/2, sy+ds2/2, 0.6]);
-      }
-    }
-
-    // Halo (additif)
-    ctx.globalCompositeOperation = 'lighter';
-    const gs = cell*3.2;
-    for (const [x,y,a] of glows){
-      ctx.globalAlpha = Math.min(1, a*0.85);
-      ctx.drawImage(sprite, x-gs/2, y-gs/2, gs, gs);
-    }
-    // Particules
-    for (let i=particles.length-1;i>=0;i--){
-      const p = particles[i];
-      p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 3*dt; p.life -= dt*1.1;
-      if (p.life <= 0){ particles.splice(i,1); continue; }
-      const sz = p.s*cell;
-      ctx.globalAlpha = p.life;
-      ctx.fillStyle = col(1);
-      ctx.fillRect(ox + p.x*cell - sz/2, oy + p.y*cell - sz/2, sz, sz);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-
-    requestAnimationFrame(frame);
-  }
-
-  resize();
+  c.filter = 'none'; c.globalAlpha = 1; c.setTransform(1, 0, 0, 1, 0, 0);
+  if (!FILTER_OK){ const sm = document.createElement('canvas'); sm.width = Math.ceil(AU.width / 4); sm.height = Math.ceil(AU.height / 4); const sc = sm.getContext('2d'); sc.drawImage(AU, 0, 0, sm.width, sm.height); c.clearRect(0, 0, AU.width, AU.height); c.imageSmoothingQuality = 'high'; c.drawImage(sm, 0, 0, AU.width, AU.height); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = .93; ctx.drawImage(AU, 0, 0, cv.width, cv.height);
+  if (night > .05){ ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .28 * night; ctx.drawImage(AU, 0, 0, cv.width, cv.height); }
+  ctx.restore();
+  // la lumière du sol remonte sur la façade quand une tache est collée à la maison
+  ctx.save(); ctx.clip(HOUSE); ctx.globalCompositeOperation = 'screen';
+  for (const o of C){ if (o.zn.z !== 'sol') continue; const d = (o.y - g.yB) / (H - g.yB); if (d > .4 || d < -.05) continue; const P2 = POS.get(o.i.id); if (!P2) continue;
+    const R = P2.r * 1.8, f = (1 - clamp(d, 0, 1) / .4) * (.16 + .14 * night), gg = ctx.createRadialGradient(o.x, g.yB, 0, o.x, g.yB, R);
+    gg.addColorStop(0, rgb(o.s.col, f)); gg.addColorStop(1, rgb(o.s.col, 0)); ctx.fillStyle = gg; ctx.fillRect(o.x - R, g.yB - R, R * 2, R); }
+  ctx.restore();
+}
+let lastF = 0, visible = true, busyUntil = 0;
+try { new IntersectionObserver(e => { visible = e[0].isIntersecting; }).observe(document.documentElement); } catch(e) {}
+const wake = () => busyUntil = performance.now() + 3000;
+function frame(now){
   requestAnimationFrame(frame);
+  const fps = (drag || hoverId || performance.now() < busyUntil) ? 30 : 15;
+  if (!visible || document.hidden || now - lastF < 1000 / fps - 2) return; lastF = now;
+  if (innerWidth !== W || innerHeight !== H) resize();
+  if (W < 2 || H < 2) return;
+  const t = performance.now() / 1000, h = hourNow(), L = look(h), g = G;
+  const key = Math.round(h * 12) + '|' + W + 'x' + H; if (key !== bgKey){ bgKey = key; drawBG(L); drawFG(L); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(BG, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawWindows(ctx, L, t);
+  drawAuras(L, t); const night = L.n;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(FG, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawLamp(ctx, L, t);
+  // poussières lumineuses (la nuit) ou flocons de brume (le jour)
+  if (specks.length < 40) specks.push({ x: Math.random() * W, y: rnd(H * .3, H), v: rnd(4, 12), p: Math.random() * 6, l: 0 });
+  for (const sp of specks){ sp.l += 1 / 60; sp.y -= sp.v / 60 * (night > .4 ? 1 : .4); sp.x += Math.sin(t + sp.p) * .15; if (sp.y < H * .2 || sp.l > 12){ sp.y = rnd(H * .5, H); sp.x = Math.random() * W; sp.l = 0; }
+    const a = Math.sin(clamp(sp.l / 12, 0, 1) * Math.PI) * (night > .4 ? .7 : .35); ctx.fillStyle = night > .4 ? `rgba(255,240,190,${a})` : `rgba(255,255,255,${a * .7})`; ctx.fillRect(sp.x, sp.y, 1.4, 1.4); }
+  // grain papier par-dessus tout
+  ctx.globalAlpha = night > .4 ? .07 : .09; ctx.globalCompositeOperation = 'overlay';
+  ctx.fillStyle = ctx.createPattern(GR, 'repeat'); ctx.save(); ctx.translate((t * 37) % 180, (t * 23) % 180); ctx.fillRect(-180, -180, W + 360, H + 360); ctx.restore();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  placeTip();
+}
+
+// =====================================================================
+//  Interactions (comme le parc : survol = l'idée, glisser = déplacer, clic = ouvrir, clic droit / appui long = supprimer)
+// =====================================================================
+const loc = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function hit(x, y){ let best = null, bd = 1e9; for (const [id, p] of POS) for (const q of p.pts){ const d = Math.hypot(x - q[0], (y - q[1]) / .42) / Math.max(12, q[2]); if (d < 1 && d < bd){ bd = d; best = id; } } return best; }
+let drag = null, pressT;
+cv.addEventListener('pointermove', e => { wake();
+  const [x, y] = loc(e); MX = x; MY = y;
+  if (drag){
+    if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 4){ drag.moved = true; clearTimeout(pressT); }
+    if (drag.moved){ const idea = ideas.find(i => i.id === drag.id); if (idea){ idea.x = +clamp(x / W, .02, .98).toFixed(4); idea.y = +clamp(y / H, .02, .98).toFixed(4); } hoverId = drag.id; cv.style.cursor = 'grabbing'; return; }
+  }
+  hoverId = hit(x, y); cv.style.cursor = hoverId ? 'grab' : 'default';
+});
+cv.addEventListener('pointerleave', () => { if (!drag) hoverId = null; });
+cv.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return; const [x, y] = loc(e), id = hit(x, y); if (!id) return;
+  drag = { id, cx: e.clientX, cy: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'touch'){ hoverId = id; clearTimeout(pressT); pressT = setTimeout(() => { if (drag && !drag.moved){ const d = drag.id; drag = null; remove(d); } }, 650); }
+});
+cv.addEventListener('pointerup', () => {
+  clearTimeout(pressT); if (!drag) return; const d = drag; drag = null;
+  if (d.moved){ const i2 = ideas.find(i => i.id === d.id);
+    // lâchée sur une autre idée : elle garde le mélange des deux couleurs
+    if (i2 && d.touch){ const o = ideas.find(i => i.id === d.touch); if (o){ const m = mix(auraOf(i2).col, st(o.id).col || auraOf(o).col, .5); i2.c = '#' + m.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); setCol(i2.id, i2.c); renderList(); } }
+    persist(); if (NOTION && !DEMO && i2 && !String(i2.id).startsWith('tmp')) nreq('PATCH', { id: i2.id, x: i2.x, y: i2.y, color: i2.c }).catch(() => {}); }
+  else { const idea = ideas.find(i => i.id === d.id); if (idea && idea.url) window.open(idea.url, '_blank'); }
+});
+cv.addEventListener('contextmenu', e => { e.preventDefault(); const [x, y] = loc(e), id = hit(x, y); if (id) remove(id); });
+function placeTip(){
+  const tip = $('tip'), id = hoverId, p = id && POS.get(id), idea = id && ideas.find(i => i.id === id);
+  if (!p || !idea){ tip.classList.remove('show'); return; }
+  const tc = rgb(st(id).col || auraOf(idea).col), tk = id + tc; if (tip.dataset.id !== tk){ tip.dataset.id = tk; tip.innerHTML = `<span style="display:inline-block;width:.55em;height:.55em;border-radius:50%;margin-right:.5em;background:${tc}"></span>${esc(idea.t)}`; }
+  tip.style.left = clamp(p.x, tip.offsetWidth / 2 + 6, W - tip.offsetWidth / 2 - 6) + 'px';
+  tip.style.top = Math.max(tip.offsetHeight + 6, p.tipY - 4) + 'px'; tip.classList.add('show');
+}
+let lastRemoved = null, toastT, delT;
+function remove(id){
+  const idx = ideas.findIndex(i => i.id === id); if (idx < 0) return;
+  st(id).gone = performance.now() / 1000; lastRemoved = { idea: ideas[idx], idx }; hoverId = null;
+  setTimeout(() => { ideas = ideas.filter(i => i.id !== id); ST.delete(id); persist(); renderList(); }, 500);
+  if (NOTION && !DEMO){ clearTimeout(delT); const pid = id; notionPending++;
+    delT = setTimeout(() => { if (lastRemoved && lastRemoved.idea.id === pid) nreq('DELETE', null, '?id=' + encodeURIComponent(pid)).catch(() => toast('Suppression impossible dans Notion')).finally(() => notionPending--); else notionPending--; }, 4200); }
+  toast('Idée supprimée', true);
+}
+function undo(){ if (!lastRemoved) return; const { idea, idx } = lastRemoved; lastRemoved = null; $('toast').classList.remove('show');
+  setTimeout(() => { if (ideas.find(i => i.id === idea.id)) return; ideas.splice(Math.min(idx, ideas.length), 0, idea); st(idea.id).gone = null; arrive(idea); persist(); renderList(); }, 550); }
+function toast(m, u){ const t = $('toast'); t.innerHTML = esc(m) + (u ? '<button id="undo">Annuler</button>' : ''); t.classList.add('show'); if (u) $('undo').onclick = undo; clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4000); }
+function add(text){ wake(); text = text.trim(); if (!text) return; const idea = newIdea(text); idea.c = PICK; setCol(idea.id, PICK); ideas.push(idea); arrive(idea); persist(); renderList();
+  if (NOTION && !DEMO){ const tmp = idea.id; idea.id = 'tmp' + tmp; ST.set(idea.id, st(tmp)); notionPending++;
+    nreq('POST', { title: text, x: idea.x, y: idea.y, color: idea.c }).then(row => { ST.set(row.id, st(idea.id)); setCol(row.id, idea.c); idea.id = row.id; idea.url = row.url; persist(); renderList(); })
+      .catch(() => toast('Impossible d’enregistrer dans Notion')).finally(() => notionPending--); } }
+let PICK = PAL[Math.floor(Math.random() * PAL.length)][0];
+function renderPal(){ $('pal').innerHTML = PAL.map(([h, n]) => `<span class="sw${h === PICK ? ' on' : ''}" data-c="${h}" title="${n}" style="--c:${h}"></span>`).join('');
+  $('pal').querySelectorAll('.sw').forEach(e => e.onpointerdown = ev => { ev.preventDefault(); PICK = e.dataset.c; renderPal(); $('inp').focus(); }); }
+renderPal();
+function openBar(open){ $('bar').classList.toggle('open', open); $('plus').classList.toggle('open', open); if (open) setTimeout(() => $('inp').focus(), 150); else $('inp').blur(); }
+$('plusBtn').onclick = () => openBar(!$('bar').classList.contains('open'));
+$('inp').addEventListener('keydown', e => { if (e.key === 'Enter'){ add(e.target.value); e.target.value = ''; } if (e.key === 'Escape') openBar(false); });
+$('count').onclick = () => $('list').classList.toggle('open');
+document.addEventListener('pointerdown', e => { if (!$('list').contains(e.target) && e.target !== $('count')) $('list').classList.remove('open'); });
+function renderList(){
+  $('count').textContent = ideas.length ? ideas.length + (ideas.length > 1 ? ' idées' : ' idée') : 'Aucune idée';
+  const Lst = $('list');
+  Lst.innerHTML = ideas.length ? ideas.slice().reverse().map(i => `<div class="row" data-id="${i.id}"><span class="d" style="background:${rgb(auraOf(i).col)};box-shadow:0 0 .6em ${rgb(auraOf(i).col)}"></span><span class="t">${esc(i.t)}</span><span class="x" title="Supprimer">✕</span></div>`).join('')
+    : '<div class="empty">Clique sur + pour allumer ta première idée.</div>';
+  Lst.querySelectorAll('.row').forEach(r => { r.onmouseenter = () => hoverId = r.dataset.id; r.onmouseleave = () => hoverId = null; r.querySelector('.x').onclick = ev => { ev.stopPropagation(); remove(r.dataset.id); };
+    r.querySelector('.t').onclick = () => { const i = ideas.find(z => z.id === r.dataset.id); if (i && i.url) window.open(i.url, '_blank'); }; });
+}
+
+// =====================================================================
+//  Taille / démarrage
+// =====================================================================
+function resize(){
+  W = innerWidth; H = innerHeight; if (W < 2 || H < 2) return; dpr = Math.min(devicePixelRatio || 1, 1.5);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); BG.width = FG.width = cv.width; BG.height = FG.height = cv.height; AU.width = Math.ceil(W / 3); AU.height = Math.ceil(H / 3);
+  document.documentElement.style.setProperty('--fs', clamp(Math.min(W / 40, H / 16), 11, 14) + 'px');
+  geom(); scenePaths(); bgKey = '';
+}
+addEventListener('resize', resize);
+buildGrain(); resize();
+if (DEMO && !ideas.length) ['Série photo sur les piscines municipales','Clip en un seul plan-séquence','Fanzine des archives LaCie','Portraits de nuit au flash','Court-métrage sur un gardien de parc','Moodboard textures béton','Expo chez un fleuriste']
+  .forEach(t => ideas.push(newIdea(t)));
+ideas.forEach(i => { if (i.x == null || i.y == null) Object.assign(i, place(i)); });
+renderList(); (NOTION && !DEMO ? migrate() : Promise.resolve()).then(pull); setInterval(pull, NOTION ? 30000 : 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+requestAnimationFrame(frame);
+if (DEMO) window.__M = { POS, get ideas(){ return ideas; } };
 })();
+
 </script>
 </body>
 </html>
