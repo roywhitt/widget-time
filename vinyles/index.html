@@ -15,11 +15,11 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 /* ---------- barre du haut (en haut à gauche) ---------- */
 #left{position:absolute;left:16px;top:14px;bottom:14px;width:var(--side,240px);z-index:5;display:flex;flex-direction:column;gap:10px;pointer-events:none}
 #left > *{pointer-events:auto}
-#right{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:var(--side,240px);z-index:5;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#ctrl{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:4px}
 #tabs{align-self:flex-start}
-#right .pill{justify-content:space-between;width:100%}
-#right #go{justify-content:center;width:100%;margin-top:4px}
-#right #search{width:100%}
+#ctrl .pill{justify-content:space-between;width:100%}
+#ctrl #go{justify-content:center;width:100%;margin-top:4px}
+#ctrl #search{width:100%}
 #tabs{display:flex;gap:2px;background:rgba(30,30,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:99px;padding:2px}
 #tabs button{border:0;background:none;color:var(--dim);font:600 11.5px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;transition:.2s}
 #tabs button.on{background:var(--ink);color:#151515}
@@ -58,9 +58,9 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 #card a{align-self:flex-start;margin-top:4px;font:600 12px 'Inter Tight';color:var(--acc);text-decoration:none}
 #card a:hover{text-decoration:underline}
 /* ---------- la pile ---------- */
-#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:50% var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
+#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:var(--cx,50%) var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
 #stage.drag{cursor:grabbing}
-.rec{position:absolute;left:50%;top:var(--cy,50%);transform-style:preserve-3d;will-change:transform}
+.rec{position:absolute;left:var(--cx,50%);top:var(--cy,50%);transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;background:#222 center/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset;overflow:hidden;backface-visibility:hidden}
 .face .gen{position:absolute;inset:0;display:flex;align-items:flex-end;padding:9%;font:700 clamp(14px,4.2cqw,40px)/.95 'Inter Tight';letter-spacing:-.03em;word-break:break-word}
 .spine{position:absolute;left:0;right:0;background-image:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.08) 50%,rgba(0,0,0,.25))}
@@ -70,14 +70,14 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 .rec .glow{position:absolute;inset:-14%;border-radius:20px;filter:blur(30px);opacity:0;transition:opacity .4s;transform:translateZ(-2px)}
 .rec.focus .glow{opacity:.45}
 #empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;font:500 14px/1.5 'Inter Tight';color:var(--dim);padding:30px}
-#rank{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
+#rank{position:absolute;left:var(--cx,50%);transform:translateX(-50%);bottom:8px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
 /* étroit : la fiche passe sous la pile, la pile reste au centre */
 /* étroit : onglets en haut, filtres en ligne en bas, pas de fiche */
 .narrow #left{width:auto;right:16px;bottom:auto}
 .narrow #card{display:none}
-.narrow #right{top:auto;bottom:10px;left:12px;right:12px;width:auto;transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center}
-.narrow #right .pill,.narrow #right #go{width:auto;margin:0}
-.narrow #right #search{width:min(220px,60vw)}
+.narrow #ctrl{position:fixed;bottom:10px;left:12px;right:12px;flex-direction:row;flex-wrap:wrap;justify-content:center}
+.narrow #ctrl .pill,.narrow #ctrl #go{width:auto;margin:0}
+.narrow #ctrl #search{width:min(220px,60vw)}
 </style>
 </head>
 <body>
@@ -86,9 +86,9 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
   <div id="left">
     <div id="tabs"><button data-m="sel" class="on">Sélection</button><button data-m="col">Collection</button></div>
     <div id="say"></div>
+    <div id="ctrl"><span id="pills" style="display:contents"></span></div>
     <div id="card"></div>
   </div>
-  <div id="right"><span id="pills" style="display:contents"></span></div>
   <div id="pop"></div>
 </div>
 <script>
@@ -243,9 +243,11 @@ function setStack(list, at){ LIST = list; target = at; focus = clamp(focus, 0, M
   card(); }
 function geom(){ const W = innerWidth, H = innerHeight, narrow = W < 640, R = document.documentElement;
   R.classList.toggle('narrow', narrow);
-  const side = Math.round(clamp(W * .22, 170, 270)); R.style.setProperty('--side', side + 'px');
-  if (narrow){ R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); }
-  else { R.style.setProperty('--cy', '50%'); SZ = Math.round(clamp(Math.min((W - 2 * side - 60) * .86, (H - 40) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 360)); } }let lastCard = -1;
+  const side = Math.round(clamp(W * .25, 190, 290)); R.style.setProperty('--side', side + 'px');
+  if (narrow){ R.style.setProperty('--cx', '50%'); R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); return; }
+  const x0 = side + 28, A = W - x0;                               // espace libre à droite de la colonne
+  SZ = Math.round(clamp(Math.min((A - 40) / 1.32, (H - 36) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 380));   // 1.32 : place pour le halo
+  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .64 - 56)) + 'px'); R.style.setProperty('--cy', '50%'); }let lastCard = -1;
 function tick(){
   focus += (target - focus) * .16; if (Math.abs(target - focus) < .001) focus = target;
   const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
@@ -357,8 +359,8 @@ function placeOverlays(){
   const pop = $('pop'); if (!OPEN || !popAnchor) return;
   const a = popAnchor.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   if (document.documentElement.classList.contains('narrow')){ pop.style.left = '12px'; pop.style.right = 'auto'; pop.style.top = 'auto'; pop.style.bottom = (H - a.top + 8) + 'px'; return; }
-  const rc = $('right').getBoundingClientRect();
-  pop.style.left = 'auto'; pop.style.bottom = 'auto'; pop.style.right = (W - rc.left + 10) + 'px';
+  const rc = $('left').getBoundingClientRect();
+  pop.style.right = 'auto'; pop.style.bottom = 'auto'; pop.style.left = (rc.right + 10) + 'px';
   pop.style.top = clamp(a.top - 4, 10, H - pop.offsetHeight - 10) + 'px';
 }
 document.addEventListener('pointerdown', e => { if (OPEN && !$('pop').contains(e.target) && !e.target.closest('.pill')){ OPEN = null; renderPanel(); } });
