@@ -13,15 +13,20 @@
 html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter Tight',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
 #w{position:fixed;inset:0;border-radius:12px;overflow:hidden}
 /* ---------- barre du haut (en haut à gauche) ---------- */
-#bar{position:absolute;left:12px;top:12px;right:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:none}
-#bar > *{pointer-events:auto}
+#left{position:absolute;left:16px;top:14px;bottom:14px;width:var(--side,240px);z-index:5;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+#left > *{pointer-events:auto}
+#right{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:var(--side,240px);z-index:5;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#tabs{align-self:flex-start}
+#right .pill{justify-content:space-between;width:100%}
+#right #go{justify-content:center;width:100%;margin-top:4px}
+#right #search{width:100%}
 #tabs{display:flex;gap:2px;background:rgba(30,30,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:99px;padding:2px}
 #tabs button{border:0;background:none;color:var(--dim);font:600 11.5px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;transition:.2s}
 #tabs button.on{background:var(--ink);color:#151515}
 .pill{display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:rgba(30,30,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:500 11.5px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:border-color .15s}
 .pill:hover{border-color:rgba(255,255,255,.25)}
 .pill span{color:var(--dim)}
-.pill b{font-weight:600;color:#ffb39e;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.pill b{font-weight:600;color:#ffb39e;max-width:65%;overflow:hidden;text-overflow:ellipsis}
 .pill.set{border-color:rgba(255,91,46,.55)}
 .pill.open{border-color:var(--ink)}
 #go{border:0;background:var(--ink);color:#141414;font:600 11.5px 'Inter Tight';padding:6px 11px;border-radius:99px;cursor:pointer;display:flex;gap:6px;align-items:center}
@@ -30,7 +35,7 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 #search{width:min(240px,46vw);border:1px solid var(--line);background:rgba(30,30,30,.72);color:var(--ink);font:500 12px 'Inter Tight';padding:6px 11px;border-radius:99px;outline:none}
 #search:focus{border-color:rgba(255,91,46,.7)}
 /* menu déroulant d'un filtre */
-#pop{position:absolute;z-index:6;left:12px;max-width:min(420px,calc(100% - 24px));padding:10px;border-radius:14px;background:rgba(24,24,24,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;flex-wrap:wrap;gap:5px;max-height:60%;overflow-y:auto;scrollbar-width:none}
+#pop{position:absolute;z-index:6;width:min(360px,calc(100% - 32px));padding:10px;border-radius:14px;background:rgba(24,24,24,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;flex-wrap:wrap;gap:5px;max-height:60%;overflow-y:auto;scrollbar-width:none}
 #pop.show{display:flex;animation:pin .16s ease-out}
 @keyframes pin{from{opacity:0;transform:translateY(-4px)}}
 #pop h6{width:100%;font:600 9.5px 'Inter Tight';letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:2px 2px 2px}
@@ -39,10 +44,10 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 .chip.on{background:var(--acc);border-color:var(--acc);color:#140804}
 .chip.auto{border-color:rgba(255,91,46,.6);color:#ffb39e}
 .chip i{font-style:normal;opacity:.55;margin-left:4px;font-size:10px}
-#say{position:absolute;left:14px;z-index:4;max-width:min(340px,45%);font:500 11.5px/1.4 'Inter Tight';color:var(--dim);pointer-events:none}
+#say{font:500 11.5px/1.4 'Inter Tight';color:var(--dim);pointer-events:none}
 #say em{font-style:normal;color:#ffb39e}
 /* fiche du disque au centre, en bas à gauche */
-#card{position:absolute;left:14px;bottom:14px;z-index:4;text-shadow:0 1px 10px rgba(0,0,0,.85);width:min(300px,40%);display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--line);padding-top:12px}
+#card{margin-top:auto;text-shadow:0 1px 10px rgba(0,0,0,.85);display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--line);padding-top:12px}
 #card:empty{display:none}
 #card .t{font:700 17px/1.15 'Inter Tight'}
 #card .a{font:500 14px 'Inter Tight';opacity:.8}
@@ -53,9 +58,9 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 #card a{align-self:flex-start;margin-top:4px;font:600 12px 'Inter Tight';color:var(--acc);text-decoration:none}
 #card a:hover{text-decoration:underline}
 /* ---------- la pile ---------- */
-#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:var(--cx,50%) calc(50% + 22px);overflow:hidden;touch-action:none;cursor:grab}
+#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:50% var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
 #stage.drag{cursor:grabbing}
-.rec{position:absolute;left:var(--cx,50%);top:calc(50% + 22px);transform-style:preserve-3d;will-change:transform}
+.rec{position:absolute;left:50%;top:var(--cy,50%);transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;background:#222 center/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset;overflow:hidden;backface-visibility:hidden}
 .face .gen{position:absolute;inset:0;display:flex;align-items:flex-end;padding:9%;font:700 clamp(14px,4.2cqw,40px)/.95 'Inter Tight';letter-spacing:-.03em;word-break:break-word}
 .spine{position:absolute;left:0;right:0;background-image:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.08) 50%,rgba(0,0,0,.25))}
@@ -65,21 +70,26 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 .rec .glow{position:absolute;inset:-14%;border-radius:20px;filter:blur(30px);opacity:0;transition:opacity .4s;transform:translateZ(-2px)}
 .rec.focus .glow{opacity:.45}
 #empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;font:500 14px/1.5 'Inter Tight';color:var(--dim);padding:30px}
-#rank{position:absolute;right:14px;bottom:12px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
+#rank{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
 /* étroit : la fiche passe sous la pile, la pile reste au centre */
-@media (max-width:560px){ #card{width:auto;right:14px} #say{max-width:none;right:14px} }
+/* étroit : onglets en haut, filtres en ligne en bas, pas de fiche */
+.narrow #left{width:auto;right:16px;bottom:auto}
+.narrow #card{display:none}
+.narrow #right{top:auto;bottom:10px;left:12px;right:12px;width:auto;transform:none;flex-direction:row;flex-wrap:wrap;justify-content:center}
+.narrow #right .pill,.narrow #right #go{width:auto;margin:0}
+.narrow #right #search{width:min(220px,60vw)}
 </style>
 </head>
 <body>
 <div id="w">
   <main id="stage"><div id="empty"></div><div id="rank"></div></main>
-  <div id="bar">
+  <div id="left">
     <div id="tabs"><button data-m="sel" class="on">Sélection</button><button data-m="col">Collection</button></div>
-    <span id="pills" style="display:contents"></span>
+    <div id="say"></div>
+    <div id="card"></div>
   </div>
+  <div id="right"><span id="pills" style="display:contents"></span></div>
   <div id="pop"></div>
-  <div id="say"></div>
-  <div id="card"></div>
 </div>
 <script>
 (() => {
@@ -185,7 +195,7 @@ function pick3(){
     if (out.some(o => o.r.styles[0] && o.r.styles[0] === c.r.styles[0]) && scored.length > 12 && Math.random() < .6) continue;
     out.push(c);
   }
-  PICKS = out; lastPick = Date.now();
+  PICKS = out; PICKS.key = pickKey(); LS.set('picks', { key: PICKS.key, ids: out.map(o => o.r.id) });
   HIST = out.map(o => o.r.id).concat(HIST.filter(id => !out.some(o => o.r.id === id))).slice(0, 30); LS.set('hist', HIST);
   say(relaxed);
   setStack(out.map(o => o.r), Math.min(1, out.length - 1));
@@ -231,10 +241,11 @@ function setStack(list, at){ LIST = list; target = at; focus = clamp(focus, 0, M
   geom(); $('empty').style.display = list.length ? 'none' : 'grid';
   $('empty').innerHTML = ERR ? esc(ERR) : !RECS.length ? 'Chargement de ta collection…' : 'Aucun disque ne correspond.';
   card(); }
-function geom(){ const W = stage.clientWidth, H = stage.clientHeight, wide = W > 620;
-  document.documentElement.style.setProperty('--cx', wide ? '60%' : '50%');
-  SZ = Math.round(clamp(Math.min(W * (wide ? .42 : .6), (H - 96) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 320)); }
-let lastCard = -1;
+function geom(){ const W = innerWidth, H = innerHeight, narrow = W < 640, R = document.documentElement;
+  R.classList.toggle('narrow', narrow);
+  const side = Math.round(clamp(W * .22, 170, 270)); R.style.setProperty('--side', side + 'px');
+  if (narrow){ R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); }
+  else { R.style.setProperty('--cy', '50%'); SZ = Math.round(clamp(Math.min((W - 2 * side - 60) * .86, (H - 40) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 360)); } }let lastCard = -1;
 function tick(){
   focus += (target - focus) * .16; if (Math.abs(target - focus) < .001) focus = target;
   const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
@@ -303,7 +314,7 @@ const short = (arr, n = 1) => arr.length ? arr.slice(0, n).join(', ') + (arr.len
 function renderPanel(){
   const P = $('pills'); P.innerHTML = '';
   const pill = (id, lab, val, set) => { const b = document.createElement('button'); b.className = 'pill' + (set ? ' set' : '') + (OPEN === id ? ' open' : ''); b.innerHTML = `<span>${esc(lab)}</span>${val ? `<b>${esc(val)}</b>` : ''}`;
-    b.onclick = e => { e.stopPropagation(); OPEN = OPEN === id ? null : id; renderPanel(); }; P.appendChild(b); };
+    b.dataset.k = id; b.onclick = e => { e.stopPropagation(); OPEN = OPEN === id ? null : id; renderPanel(); }; P.appendChild(b); };
   if (S.mode === 'sel'){
     const mo = MOMENTS.find(m => m[0] === (S.moment || momentAuto()))[1];
     pill('moment', S.moment ? 'Moment' : 'Auto', mo, !!S.moment);
@@ -318,7 +329,7 @@ function renderPanel(){
     P.appendChild(searchEl);
     pill('sort', 'Tri', { added: 'derniers ajouts', artist: 'artiste', year: 'année', random: 'hasard' }[S.sort], false);
   }
-  renderPop(); placeOverlays();
+  popAnchor = OPEN ? P.querySelector(`.pill[data-k="${OPEN}"]`) : null; renderPop(); placeOverlays();
 }
 function renderPop(){
   const pop = $('pop');
@@ -331,7 +342,7 @@ function renderPop(){
     plus: `<h6>Voix</h6>` + chipsHTML([['voice', 'Sans paroles']], () => S.noVoice) + `<h6>Époque</h6>` + chipsHTML(ERAS.map(e => [e[0], e[1]]), id => S.eras.includes(id)),
     sort: chipsHTML([['added', 'Derniers ajouts'], ['artist', 'Artiste'], ['year', 'Année'], ['random', 'Au hasard']], id => S.sort === id),
   }[OPEN];
-  pop.innerHTML = html; pop.classList.add('show');
+  pop.innerHTML = html; pop.classList.add('show'); requestAnimationFrame(placeOverlays);
   pop.querySelectorAll('.chip').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.id;
     if (OPEN === 'moment') S.moment = S.moment === id ? null : id;
     else if (OPEN === 'mood') S.moods = S.moods.includes(id) ? S.moods.filter(x => x !== id) : [...S.moods, id];
@@ -341,7 +352,15 @@ function renderPop(){
     if (OPEN === 'moment') OPEN = null;
     saveState(); renderPanel(); pick3(); });
 }
-function placeOverlays(){ const b = $('bar').getBoundingClientRect(); $('pop').style.top = (b.bottom + 6) + 'px'; $('say').style.top = (b.bottom + 8) + 'px'; }
+let popAnchor = null;
+function placeOverlays(){
+  const pop = $('pop'); if (!OPEN || !popAnchor) return;
+  const a = popAnchor.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  if (document.documentElement.classList.contains('narrow')){ pop.style.left = '12px'; pop.style.right = 'auto'; pop.style.top = 'auto'; pop.style.bottom = (H - a.top + 8) + 'px'; return; }
+  const rc = $('right').getBoundingClientRect();
+  pop.style.left = 'auto'; pop.style.bottom = 'auto'; pop.style.right = (W - rc.left + 10) + 'px';
+  pop.style.top = clamp(a.top - 4, 10, H - pop.offsetHeight - 10) + 'px';
+}
 document.addEventListener('pointerdown', e => { if (OPEN && !$('pop').contains(e.target) && !e.target.closest('.pill')){ OPEN = null; renderPanel(); } });
 function runSearch(){
   const words = norm(S.q).split(/\s+/).filter(Boolean);
@@ -355,13 +374,22 @@ function runSearch(){
 function setMode(m){
   S.mode = m; OPEN = null; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   NODES.forEach(n => n.remove()); NODES.clear(); lastCard = -1; focus = 0;
-  renderPanel(); if (m === 'sel') pick3(); else { runSearch(); searchEl.focus(); }
+  renderPanel(); if (m === 'sel') showPicks(); else { runSearch(); searchEl.focus(); }
+}
+// la sélection du moment : gardée telle quelle (changement d'onglet, rechargement) tant que le moment et les réglages ne changent pas
+const pickKey = () => new Date().toDateString() + '|' + (S.moment || momentAuto()) + '|' + JSON.stringify([S.moods, S.genres, S.noVoice, S.eras]);
+function showPicks(){
+  if (PICKS.length && PICKS.key === pickKey()){ say(''); setStack(PICKS.map(o => o.r), Math.min(1, PICKS.length - 1)); return; }
+  const sv = LS.get('picks');
+  if (sv && sv.key === pickKey()){ const rs = sv.ids.map(id => RECS.find(r => r.id === id)).filter(Boolean);
+    if (rs.length === sv.ids.length && rs.length){ PICKS = rs.map(r => ({ r, s: 0, why: score(r).why })); PICKS.key = sv.key; say(''); setStack(rs, Math.min(1, rs.length - 1)); return; } }
+  pick3();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 // la sélection suit la journée : nouveau moment → nouvelle sélection, et un renouvellement chaque heure
-let lastAuto = momentAuto(), lastPick = Date.now();
-setInterval(() => { if (S.mode !== 'sel' || OPEN) return; const m = momentAuto();
-  if ((m !== lastAuto && !S.moment) || Date.now() - lastPick > 3600e3){ lastAuto = m; NODES.forEach(n => n.remove()); NODES.clear(); focus = -1.5; renderPanel(); pick3(); } }, 60e3);
+let lastAuto = momentAuto();
+setInterval(() => { const m = momentAuto(); if (m === lastAuto) return; lastAuto = m;
+  if (S.moment || OPEN) return; renderPanel(); if (S.mode === 'sel'){ NODES.forEach(n => n.remove()); NODES.clear(); focus = -1.5; showPicks(); } }, 60e3);
 addEventListener('resize', () => { geom(); placeOverlays(); });
 
 
@@ -418,7 +446,11 @@ Ryuichi Sakamoto|Async|2017|Electronic,Classical|Ambient,Modern Classical`.split
 (async () => {
   geom(); requestAnimationFrame(tick); renderPanel(); setStack([], 0);
   await load(); geom(); renderPanel(); setMode('sel');
-  if (!DEMO) setInterval(async () => { await load(); }, 6 * 3600 * 1000);
+  // ta collection se recharge toute seule : toutes les 10 min, et quand tu reviens sur la page
+  const refresh = async () => { const n = RECS.length, first = RECS[0] && RECS[0].id; await load();
+    if (RECS.length === n && (RECS[0] && RECS[0].id) === first) return;
+    renderPanel(); if (S.mode === 'col'){ const f = Math.round(focus); runSearch(); target = focus = Math.min(f, Math.max(0, LIST.length - 1)); } };
+  if (!DEMO){ setInterval(refresh, 10 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); }
 })();
 })();
 </script>
