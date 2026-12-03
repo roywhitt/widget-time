@@ -58,7 +58,7 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 #card a{align-self:flex-start;margin-top:4px;font:600 12px 'Inter Tight';color:var(--acc);text-decoration:none}
 #card a:hover{text-decoration:underline}
 /* ---------- la pile ---------- */
-#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:var(--cx,50%) var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
+#stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent),linear-gradient(to bottom,transparent,#000 36px,#000 calc(100% - 36px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent),linear-gradient(to bottom,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-composite:intersect;perspective:1500px;perspective-origin:var(--cx,50%) var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
 #stage.drag{cursor:grabbing}
 .rec{position:absolute;left:var(--cx,50%);top:var(--cy,50%);transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;background:#222 center/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset;overflow:hidden;backface-visibility:hidden}
@@ -67,8 +67,8 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 .spine b{font-weight:700}
 .spine.bot{top:100%;transform-origin:50% 0;transform:rotateX(-90deg)}
 .spine.top{bottom:100%;transform-origin:50% 100%;transform:rotateX(90deg)}
-.rec .glow{position:absolute;inset:-14%;border-radius:20px;filter:blur(30px);opacity:0;transition:opacity .4s;transform:translateZ(-2px)}
-.rec.focus .glow{opacity:.45}
+.rec .glow{position:absolute;inset:-32%;border-radius:50%;background:radial-gradient(closest-side,var(--g) 0%,var(--g) 38%,color-mix(in srgb,var(--g) 45%,transparent) 66%,transparent 100%);opacity:0;transition:opacity .4s;transform:translateZ(-2px);pointer-events:none}
+.rec.focus .glow{opacity:.62}
 #empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;font:500 14px/1.5 'Inter Tight';color:var(--dim);padding:30px}
 #rank{position:absolute;left:var(--cx,50%);transform:translateX(-50%);bottom:8px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
 /* étroit : la fiche passe sous la pile, la pile reste au centre */
@@ -226,7 +226,7 @@ function readColor(r, node){
     COLORS[r.id] = `rgb(${R / n | 0},${G / n | 0},${B / n | 0})`; LS.set('colors', COLORS); paintSpine(node, r); } catch(e) {} };
   im.src = API + '?code=' + encodeURIComponent(CODE) + '&thumb=' + encodeURIComponent(r.thumb);
 }
-function paintSpine(node, r){ const c = spineColor(r), dark = lum(c) < .55; node.querySelectorAll('.spine').forEach(s => { s.style.background = c; s.style.color = dark ? '#f4f2ee' : '#141414'; }); node.querySelector('.glow').style.background = c; }
+function paintSpine(node, r){ const c = spineColor(r), dark = lum(c) < .55; node.querySelectorAll('.spine').forEach(s => { s.style.background = c; s.style.color = dark ? '#f4f2ee' : '#141414'; }); node.querySelector('.glow').style.setProperty('--g', c); }
 function makeNode(r){
   const n = document.createElement('div'); n.className = 'rec';
   const gen = !r.cover ? `<div class="gen" style="font-size:${Math.round(SZ * .12)}px;background:${spineColor(r)};color:${lum(spineColor(r)) < .55 ? '#f4f2ee' : '#141414'}">${esc(r.title)}</div>` : '';
@@ -247,7 +247,7 @@ function geom(){ const W = innerWidth, H = innerHeight, narrow = W < 640, R = do
   if (narrow){ R.style.setProperty('--cx', '50%'); R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); return; }
   const x0 = side + 28, A = W - x0;                               // espace libre à droite de la colonne
   SZ = Math.round(clamp(Math.min((A - 40) / 1.32, (H - 36) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 380));   // 1.32 : place pour le halo
-  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .64 - 56)) + 'px'); R.style.setProperty('--cy', '50%'); }let lastCard = -1;
+  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .82 - 20)) + 'px'); R.style.setProperty('--cy', '50%'); }let lastCard = -1;
 function tick(){
   focus += (target - focus) * .16; if (Math.abs(target - focus) < .001) focus = target;
   const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
