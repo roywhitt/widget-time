@@ -67,8 +67,8 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 .spine b{font-weight:700}
 .spine.bot{top:100%;transform-origin:50% 0;transform:rotateX(-90deg)}
 .spine.top{bottom:100%;transform-origin:50% 100%;transform:rotateX(90deg)}
-.rec .glow{position:absolute;inset:-32%;border-radius:50%;background:radial-gradient(closest-side,var(--g) 0%,var(--g) 38%,color-mix(in srgb,var(--g) 45%,transparent) 66%,transparent 100%);opacity:0;transition:opacity .4s;transform:translateZ(-2px);pointer-events:none}
-.rec.focus .glow{opacity:.62}
+.rec .glow{position:absolute;inset:-14%;border-radius:20px;background:var(--g);filter:blur(30px);opacity:0;transition:opacity .4s;transform:translateZ(-2px);pointer-events:none}
+.rec.focus .glow{opacity:.45}
 #empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;font:500 14px/1.5 'Inter Tight';color:var(--dim);padding:30px}
 #rank{position:absolute;left:var(--cx,50%);transform:translateX(-50%);bottom:8px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
 /* étroit : la fiche passe sous la pile, la pile reste au centre */
@@ -247,7 +247,7 @@ function geom(){ const W = innerWidth, H = innerHeight, narrow = W < 640, R = do
   if (narrow){ R.style.setProperty('--cx', '50%'); R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); return; }
   const x0 = side + 28, A = W - x0;                               // espace libre à droite de la colonne
   SZ = Math.round(clamp(Math.min((A - 40) / 1.32, (H - 36) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 380));   // 1.32 : place pour le halo
-  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .82 - 20)) + 'px'); R.style.setProperty('--cy', '50%'); }let lastCard = -1;
+  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .64 - 78)) + 'px'); R.style.setProperty('--cy', '50%'); }let lastCard = -1;
 function tick(){
   focus += (target - focus) * .16; if (Math.abs(target - focus) < .001) focus = target;
   const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
