@@ -11,85 +11,75 @@
 :root{--acc:#ff5b2e;--ink:#ecebe8;--dim:#8d8b86;--line:rgba(255,255,255,.09);--chip:rgba(255,255,255,.06)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter Tight',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
-#w{position:fixed;inset:0;display:flex;border-radius:12px;overflow:hidden}
-/* ---------- panneau de gauche ---------- */
-#side{width:clamp(250px,36%,360px);flex:none;padding:14px 4px 14px 16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:none;z-index:2}
-#side::-webkit-scrollbar{display:none}
-#tabs{display:flex;gap:2px;background:var(--chip);border-radius:99px;padding:3px;align-self:flex-start}
-#tabs button{border:0;background:none;color:var(--dim);font:600 12px 'Inter Tight';padding:6px 12px;border-radius:99px;cursor:pointer;transition:.2s}
+#w{position:fixed;inset:0;border-radius:12px;overflow:hidden}
+/* ---------- barre du haut (en haut à gauche) ---------- */
+#bar{position:absolute;left:12px;top:12px;right:12px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:none}
+#bar > *{pointer-events:auto}
+#tabs{display:flex;gap:2px;background:rgba(30,30,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:99px;padding:2px}
+#tabs button{border:0;background:none;color:var(--dim);font:600 11.5px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;transition:.2s}
 #tabs button.on{background:var(--ink);color:#151515}
-.sec{display:flex;flex-direction:column;gap:6px}
-.sec h5{font:600 10px 'Inter Tight';letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.sec h5 em{font-style:normal;color:var(--acc);letter-spacing:.04em;text-transform:none;font-weight:500;margin-left:6px}
-.chips{display:flex;flex-wrap:wrap;gap:5px}
+.pill{display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:rgba(30,30,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:500 11.5px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:border-color .15s}
+.pill:hover{border-color:rgba(255,255,255,.25)}
+.pill span{color:var(--dim)}
+.pill b{font-weight:600;color:#ffb39e;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.pill.set{border-color:rgba(255,91,46,.55)}
+.pill.open{border-color:var(--ink)}
+#go{border:0;background:var(--ink);color:#141414;font:600 11.5px 'Inter Tight';padding:6px 11px;border-radius:99px;cursor:pointer;display:flex;gap:6px;align-items:center}
+#go b{color:var(--acc);font-size:13px;line-height:1;display:inline-block;transition:transform .5s}
+#go.spin b{transform:rotate(360deg)}
+#search{width:min(240px,46vw);border:1px solid var(--line);background:rgba(30,30,30,.72);color:var(--ink);font:500 12px 'Inter Tight';padding:6px 11px;border-radius:99px;outline:none}
+#search:focus{border-color:rgba(255,91,46,.7)}
+/* menu déroulant d'un filtre */
+#pop{position:absolute;z-index:6;left:12px;max-width:min(420px,calc(100% - 24px));padding:10px;border-radius:14px;background:rgba(24,24,24,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;flex-wrap:wrap;gap:5px;max-height:60%;overflow-y:auto;scrollbar-width:none}
+#pop.show{display:flex;animation:pin .16s ease-out}
+@keyframes pin{from{opacity:0;transform:translateY(-4px)}}
+#pop h6{width:100%;font:600 9.5px 'Inter Tight';letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:2px 2px 2px}
 .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);font:500 12px 'Inter Tight';padding:5px 10px;border-radius:99px;cursor:pointer;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
 .chip:hover{border-color:rgba(255,255,255,.25)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#140804}
 .chip.auto{border-color:rgba(255,91,46,.6);color:#ffb39e}
 .chip i{font-style:normal;opacity:.55;margin-left:4px;font-size:10px}
-#go{align-self:flex-start;border:0;background:var(--ink);color:#141414;font:600 13px 'Inter Tight';padding:9px 16px;border-radius:99px;cursor:pointer;display:flex;gap:8px;align-items:center;transition:transform .15s}
-#go:hover{transform:translateY(-1px)}#go:active{transform:scale(.97)}
-#go b{color:var(--acc);font-size:15px;line-height:1;display:inline-block;transition:transform .5s}
-#go.spin b{transform:rotate(360deg)}
-#say{font:500 13px/1.4 'Inter Tight';color:var(--ink);opacity:.85;min-height:2.8em}
-#say em{font-style:italic;color:#ffb39e}
-#search{width:100%;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:500 14px 'Inter Tight';padding:9px 12px;border-radius:10px;outline:none}
-#search:focus{border-color:rgba(255,91,46,.7)}
-#sortrow{display:flex;gap:5px;flex-wrap:wrap}
-#meta{font:500 11px 'Inter Tight';color:var(--dim)}
-/* fiche du disque au centre */
-#card{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:5px;min-height:96px}
+#say{position:absolute;left:14px;z-index:4;max-width:min(340px,45%);font:500 11.5px/1.4 'Inter Tight';color:var(--dim);pointer-events:none}
+#say em{font-style:normal;color:#ffb39e}
+/* fiche du disque au centre, en bas à gauche */
+#card{position:absolute;left:14px;bottom:14px;z-index:4;text-shadow:0 1px 10px rgba(0,0,0,.85);width:min(300px,40%);display:flex;flex-direction:column;gap:5px;border-top:1px solid var(--line);padding-top:12px}
+#card:empty{display:none}
 #card .t{font:700 17px/1.15 'Inter Tight'}
-#card .a{font:500 14px 'Inter Tight';color:var(--ink);opacity:.8}
+#card .a{font:500 14px 'Inter Tight';opacity:.8}
 #card .m{font:500 11.5px/1.45 'Inter Tight';color:var(--dim)}
-#card .why{font:500 12px/1.4 'Inter Tight';color:#ffb39e}
 #card .st{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
-#card .st span{font:500 10.5px 'Inter Tight';padding:2px 7px;border-radius:99px;background:var(--chip);color:var(--dim)}
+#card .st span{font:500 10.5px 'Inter Tight';padding:2px 7px;border-radius:99px;background:var(--chip);color:var(--dim);text-shadow:none}
+#card .why{font:500 11px/1.35 'Inter Tight';color:#ffb39e}
 #card a{align-self:flex-start;margin-top:4px;font:600 12px 'Inter Tight';color:var(--acc);text-decoration:none}
 #card a:hover{text-decoration:underline}
 /* ---------- la pile ---------- */
-#stage{position:relative;flex:1;perspective:1500px;perspective-origin:50% 50%;overflow:hidden;touch-action:none;cursor:grab}
+#stage{position:absolute;inset:0;perspective:1500px;perspective-origin:var(--cx,50%) calc(50% + 22px);overflow:hidden;touch-action:none;cursor:grab}
 #stage.drag{cursor:grabbing}
-.rec{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform}
+.rec{position:absolute;left:var(--cx,50%);top:calc(50% + 22px);transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;background:#222 center/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.06) inset;overflow:hidden;backface-visibility:hidden}
 .face .gen{position:absolute;inset:0;display:flex;align-items:flex-end;padding:9%;font:700 clamp(14px,4.2cqw,40px)/.95 'Inter Tight';letter-spacing:-.03em;word-break:break-word}
-.spine{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:.4em;padding:0 8px;white-space:nowrap;overflow:hidden;font:500 12px 'Inter Tight'}
+.spine{position:absolute;left:0;right:0;background-image:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,255,255,.08) 50%,rgba(0,0,0,.25))}
 .spine b{font-weight:700}
 .spine.bot{top:100%;transform-origin:50% 0;transform:rotateX(-90deg)}
 .spine.top{bottom:100%;transform-origin:50% 100%;transform:rotateX(90deg)}
 .rec .glow{position:absolute;inset:-14%;border-radius:20px;filter:blur(30px);opacity:0;transition:opacity .4s;transform:translateZ(-2px)}
 .rec.focus .glow{opacity:.45}
 #empty{position:absolute;inset:0;display:none;place-items:center;text-align:center;font:500 14px/1.5 'Inter Tight';color:var(--dim);padding:30px}
-#rank{position:absolute;left:14px;bottom:12px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
-/* étroit : panneau au-dessus */
-@media (max-width:640px){
-  #w{flex-direction:column}
-  #side{width:auto;max-height:46%;padding:12px 14px 6px}
-  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
-  #card{display:none}
-}
+#rank{position:absolute;right:14px;bottom:12px;font:600 11px 'Inter Tight';color:var(--dim);letter-spacing:.08em;pointer-events:none}
+/* étroit : la fiche passe sous la pile, la pile reste au centre */
+@media (max-width:560px){ #card{width:auto;right:14px} #say{max-width:none;right:14px} }
 </style>
 </head>
 <body>
 <div id="w">
-  <aside id="side">
-    <div id="tabs"><button data-m="sel" class="on">Sélection</button><button data-m="col">Collection</button></div>
-    <div id="selUI" style="display:flex;flex-direction:column;gap:12px">
-      <div class="sec"><h5>Moment<em id="nowlab"></em></h5><div class="chips" id="cMoment"></div></div>
-      <div class="sec"><h5>Mood</h5><div class="chips" id="cMood"></div></div>
-      <div class="sec"><h5>Genre</h5><div class="chips" id="cGenre"></div></div>
-      <div class="sec"><h5>Et aussi</h5><div class="chips" id="cPlus"></div></div>
-      <button id="go"><b>↻</b> Autre sélection</button>
-      <div id="say"></div>
-    </div>
-    <div id="colUI" style="display:none;flex-direction:column;gap:10px">
-      <input id="search" placeholder="Artiste, album, label, genre…" autocomplete="off" spellcheck="false">
-      <div id="sortrow"></div>
-      <div id="meta"></div>
-    </div>
-    <div id="card"></div>
-  </aside>
   <main id="stage"><div id="empty"></div><div id="rank"></div></main>
+  <div id="bar">
+    <div id="tabs"><button data-m="sel" class="on">Sélection</button><button data-m="col">Collection</button></div>
+    <span id="pills" style="display:contents"></span>
+  </div>
+  <div id="pop"></div>
+  <div id="say"></div>
+  <div id="card"></div>
 </div>
 <script>
 (() => {
@@ -195,7 +185,7 @@ function pick3(){
     if (out.some(o => o.r.styles[0] && o.r.styles[0] === c.r.styles[0]) && scored.length > 12 && Math.random() < .6) continue;
     out.push(c);
   }
-  PICKS = out;
+  PICKS = out; lastPick = Date.now();
   HIST = out.map(o => o.r.id).concat(HIST.filter(id => !out.some(o => o.r.id === id))).slice(0, 30); LS.set('hist', HIST);
   say(relaxed);
   setStack(out.map(o => o.r), Math.min(1, out.length - 1));
@@ -206,7 +196,7 @@ function say(pre){
   const bits = [...S.moods.map(id => MOODS.find(m => m[0] === id)[1].toLowerCase()), ...S.genres.map(g => g.toLowerCase()), ...(S.noVoice ? ['sans paroles'] : []), ...S.eras.map(id => ERAS.find(e => e[0] === id)[1])];
   const d = new Date(); const jour = JOURS[d.getDay()];
   $('say').innerHTML = !RECS.length ? '' : PICKS.length
-    ? `${esc(pre)}Pour ce ${jour} ${mo === 'nuit' ? 'dans la nuit' : mo === 'matin' ? 'matin' : mo === 'soir' ? 'soir' : 'après-midi'}${bits.length ? ', <em>' + esc(bits.join(' + ')) + '</em>' : ''} — voilà ce que je sortirais du bac.`
+    ? `${esc(pre)}${jour[0].toUpperCase() + jour.slice(1)} ${mo === 'nuit' ? 'soir tard' : mo}${bits.length ? ' · <em>' + esc(bits.join(' + ')) + '</em>' : ''} — ce que je sortirais du bac.`
     : 'Rien trouvé avec ces critères.';
 }
 
@@ -230,7 +220,7 @@ function paintSpine(node, r){ const c = spineColor(r), dark = lum(c) < .55; node
 function makeNode(r){
   const n = document.createElement('div'); n.className = 'rec';
   const gen = !r.cover ? `<div class="gen" style="font-size:${Math.round(SZ * .12)}px;background:${spineColor(r)};color:${lum(spineColor(r)) < .55 ? '#f4f2ee' : '#141414'}">${esc(r.title)}</div>` : '';
-  const sp = `<b>${esc(r.title)}</b> <span>${esc(r.artist)}</span>`;
+  const sp = '';
   n.innerHTML = `<div class="glow"></div><div class="face" style="${r.cover ? `background-image:url('${r.cover.replace(/'/g, '%27')}')` : ''}">${gen}</div><div class="spine top">${sp}</div><div class="spine bot">${sp}</div>`;
   paintSpine(n, r); readColor(r, n);
   n.addEventListener('click', e => { if (moved) return; const i = LIST.indexOf(r); if (i === Math.round(focus)) openRec(r); else target = i; });
@@ -241,16 +231,18 @@ function setStack(list, at){ LIST = list; target = at; focus = clamp(focus, 0, M
   geom(); $('empty').style.display = list.length ? 'none' : 'grid';
   $('empty').innerHTML = ERR ? esc(ERR) : !RECS.length ? 'Chargement de ta collection…' : 'Aucun disque ne correspond.';
   card(); }
-function geom(){ const W = stage.clientWidth, H = stage.clientHeight; SZ = Math.round(clamp(Math.min(W * .56, H * (LIST.length > 3 ? .34 : .38)), 100, 300)); }
+function geom(){ const W = stage.clientWidth, H = stage.clientHeight, wide = W > 620;
+  document.documentElement.style.setProperty('--cx', wide ? '60%' : '50%');
+  SZ = Math.round(clamp(Math.min(W * (wide ? .42 : .6), (H - 96) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 320)); }
 let lastCard = -1;
 function tick(){
   focus += (target - focus) * .16; if (Math.abs(target - focus) < .001) focus = target;
-  const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(14, SZ * .085);
+  const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
   // angle de chaque disque : à plat au centre, de plus en plus incliné en s'éloignant
   const ang = i => { const rel = i - focus; return Math.sign(rel) * Math.min(64, Math.abs(rel) * 64); };
   const hgt = i => { const a = Math.abs(ang(i)) * Math.PI / 180; return SZ * Math.cos(a) + spH * Math.sin(a); };
   const lo = Math.max(0, Math.floor(focus) - 7), hi = Math.min(N - 1, Math.ceil(focus) + 7), Y = {};
-  Y[lo] = 0; for (let i = lo + 1; i <= hi; i++) Y[i] = Y[i - 1] + hgt(i - 1) / 2 + hgt(i) / 2 + SZ * .06;
+  Y[lo] = 0; for (let i = lo + 1; i <= hi; i++) Y[i] = Y[i - 1] + hgt(i - 1) / 2 + hgt(i) / 2 + SZ * .07;
   const f0 = clamp(Math.floor(focus), lo, hi), f1 = clamp(f0 + 1, lo, hi), Yf = N ? Y[f0] + (Y[f1] - Y[f0]) * (focus - f0) : 0;
   for (let i = 0; i < N; i++){
     const r = LIST[i], rel = i - focus, vis = i >= lo && i <= hi && Math.abs(rel) < 6.5;
@@ -264,7 +256,7 @@ function tick(){
     const op = clamp(1.3 - Math.abs(y) / (H * .6), 0, 1).toFixed(3); for (const ch of n.children) ch.style.opacity = ch.classList.contains('glow') ? '' : op;   // pas d'opacité sur le parent : ça aplatirait la 3D
     n.classList.toggle('focus', i === fi);
     const sp = n.querySelectorAll('.spine'); sp[0].style.display = a < -1 ? 'flex' : 'none'; sp[1].style.display = a > 1 ? 'flex' : 'none';
-    sp.forEach(s => { s.style.height = spH + 'px'; s.style.fontSize = clamp(SZ * .052, 10, 14) + 'px'; });
+    sp.forEach(s => s.style.height = spH + 'px');
   }
   if (fi !== lastCard){ lastCard = fi; card(); }
   $('rank').textContent = LIST.length > 3 ? `${fi + 1} / ${LIST.length}` : '';
@@ -289,7 +281,7 @@ function card(){
   el.innerHTML = `<div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist)}</div>
     <div class="m">${[r.year || '', r.label, r.formats].filter(Boolean).map(esc).join(' · ')}${r.media ? '<br>État : ' + esc(r.media) + (r.sleeve ? ' / pochette ' + esc(r.sleeve) : '') : ''}</div>
     ${why.length ? `<div class="why">${esc(why.join(' · '))}</div>` : ''}
-    <div class="st">${[...r.genres, ...r.styles].slice(0, 6).map(s => `<span>${esc(s)}</span>`).join('')}</div>
+    <div class="st">${[...r.genres, ...r.styles].slice(0, 4).map(s => `<span>${esc(s)}</span>`).join('')}</div>
     ${r.rid ? `<a href="https://www.discogs.com/release/${r.rid}" target="_blank">Voir sur Discogs ↗</a>` : ''}`;
 }
 
@@ -299,44 +291,79 @@ function card(){
 function chipsHTML(items, on, extra = {}){ return items.map(([id, lab, n]) => `<button class="chip${on(id) ? ' on' : ''}${extra.auto === id ? ' auto' : ''}" data-id="${esc(id)}">${esc(lab)}${n ? `<i>${n}</i>` : ''}</button>`).join(''); }
 function topTags(){
   const c = {}; for (const r of RECS){ for (const g of r.genres) c[g] = (c[g] || 0) + 1.001; for (const s of r.styles) c[s] = (c[s] || 0) + 1; }
-  const genres = Object.keys(c).filter(k => RECS.some(r => r.genres.includes(k))).sort((a, b) => c[b] - c[a]).slice(0, 6);
-  const styles = Object.keys(c).filter(k => !genres.includes(k) && RECS.some(r => r.styles.includes(k))).sort((a, b) => c[b] - c[a]).slice(0, 8);
-  return [...genres, ...styles].map(k => [k, k, Math.round(c[k])]);
+  const genres = Object.keys(c).filter(k => RECS.some(r => r.genres.includes(k))).sort((a, b) => c[b] - c[a]).slice(0, 8);
+  const styles = Object.keys(c).filter(k => !genres.includes(k) && RECS.some(r => r.styles.includes(k))).sort((a, b) => c[b] - c[a]).slice(0, 14);
+  return { genres: genres.map(k => [k, k, Math.round(c[k])]), styles: styles.map(k => [k, k, Math.round(c[k])]) };
 }
+// ---- barre compacte : des pastilles qui ouvrent chacune leur menu
+let OPEN = null;
+const searchEl = document.createElement('input'); searchEl.id = 'search'; searchEl.placeholder = 'Artiste, album, label, genre…'; searchEl.autocomplete = 'off'; searchEl.spellcheck = false;
+searchEl.addEventListener('input', e => { S.q = e.target.value; runSearch(); });
+const short = (arr, n = 1) => arr.length ? arr.slice(0, n).join(', ') + (arr.length > n ? ' +' + (arr.length - n) : '') : '';
 function renderPanel(){
-  const auto = momentAuto();
-  $('nowlab').textContent = S.moment ? '' : 'auto';
-  $('cMoment').innerHTML = chipsHTML(MOMENTS.map(m => [m[0], m[1]]), id => S.moment === id, { auto: S.moment ? null : auto });
-  $('cMood').innerHTML = chipsHTML(MOODS.map(m => [m[0], m[1]]), id => S.moods.includes(id));
-  $('cGenre').innerHTML = chipsHTML(topTags(), id => S.genres.includes(id));
-  $('cPlus').innerHTML = chipsHTML([['voice', 'Sans paroles'], ...ERAS.map(e => [e[0], e[1]])], id => id === 'voice' ? S.noVoice : S.eras.includes(id));
-  const bind = (box, fn) => box.querySelectorAll('.chip').forEach(b => b.onclick = () => { fn(b.dataset.id); saveState(); renderPanel(); pick3(); });
-  bind($('cMoment'), id => S.moment = S.moment === id ? null : id);
-  bind($('cMood'), id => S.moods = S.moods.includes(id) ? S.moods.filter(x => x !== id) : [...S.moods, id]);
-  bind($('cGenre'), id => S.genres = S.genres.includes(id) ? S.genres.filter(x => x !== id) : [...S.genres, id]);
-  bind($('cPlus'), id => { if (id === 'voice') S.noVoice = !S.noVoice; else S.eras = S.eras.includes(id) ? S.eras.filter(x => x !== id) : [...S.eras, id]; });
-  $('sortrow').innerHTML = chipsHTML([['added', 'Derniers ajouts'], ['artist', 'Artiste'], ['year', 'Année'], ['random', 'Au hasard']], id => S.sort === id);
-  $('sortrow').querySelectorAll('.chip').forEach(b => b.onclick = () => { S.sort = b.dataset.id; renderPanel(); runSearch(); });
+  const P = $('pills'); P.innerHTML = '';
+  const pill = (id, lab, val, set) => { const b = document.createElement('button'); b.className = 'pill' + (set ? ' set' : '') + (OPEN === id ? ' open' : ''); b.innerHTML = `<span>${esc(lab)}</span>${val ? `<b>${esc(val)}</b>` : ''}`;
+    b.onclick = e => { e.stopPropagation(); OPEN = OPEN === id ? null : id; renderPanel(); }; P.appendChild(b); };
+  if (S.mode === 'sel'){
+    const mo = MOMENTS.find(m => m[0] === (S.moment || momentAuto()))[1];
+    pill('moment', S.moment ? 'Moment' : 'Auto', mo, !!S.moment);
+    pill('mood', 'Mood', short(S.moods.map(id => MOODS.find(m => m[0] === id)[1])), S.moods.length);
+    pill('genre', 'Genre', short(S.genres), S.genres.length);
+    const pl = [...(S.noVoice ? ['sans paroles'] : []), ...S.eras.map(id => ERAS.find(e => e[0] === id)[1])];
+    pill('plus', 'Filtres', short(pl), pl.length);
+    const go = document.createElement('button'); go.id = 'go'; go.innerHTML = '<b>↻</b> Autre'; go.title = 'Autre sélection';
+    go.onclick = e => { e.stopPropagation(); go.classList.remove('spin'); void go.offsetWidth; go.classList.add('spin'); NODES.forEach(n => n.remove()); NODES.clear(); focus = -1.5; pick3(); };
+    P.appendChild(go);
+  } else {
+    P.appendChild(searchEl);
+    pill('sort', 'Tri', { added: 'derniers ajouts', artist: 'artiste', year: 'année', random: 'hasard' }[S.sort], false);
+  }
+  renderPop(); placeOverlays();
 }
+function renderPop(){
+  const pop = $('pop');
+  if (!OPEN){ pop.classList.remove('show'); return; }
+  const T = topTags();
+  const html = {
+    moment: `<h6>Moment · auto suit l'heure</h6>` + chipsHTML(MOMENTS.map(m => [m[0], m[1]]), id => S.moment === id, { auto: S.moment ? null : momentAuto() }),
+    mood: `<h6>Mood · plusieurs possibles</h6>` + chipsHTML(MOODS.map(m => [m[0], m[1]]), id => S.moods.includes(id)),
+    genre: `<h6>Genres</h6>` + chipsHTML(T.genres, id => S.genres.includes(id)) + `<h6>Styles</h6>` + chipsHTML(T.styles, id => S.genres.includes(id)),
+    plus: `<h6>Voix</h6>` + chipsHTML([['voice', 'Sans paroles']], () => S.noVoice) + `<h6>Époque</h6>` + chipsHTML(ERAS.map(e => [e[0], e[1]]), id => S.eras.includes(id)),
+    sort: chipsHTML([['added', 'Derniers ajouts'], ['artist', 'Artiste'], ['year', 'Année'], ['random', 'Au hasard']], id => S.sort === id),
+  }[OPEN];
+  pop.innerHTML = html; pop.classList.add('show');
+  pop.querySelectorAll('.chip').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.id;
+    if (OPEN === 'moment') S.moment = S.moment === id ? null : id;
+    else if (OPEN === 'mood') S.moods = S.moods.includes(id) ? S.moods.filter(x => x !== id) : [...S.moods, id];
+    else if (OPEN === 'genre') S.genres = S.genres.includes(id) ? S.genres.filter(x => x !== id) : [...S.genres, id];
+    else if (OPEN === 'plus'){ if (id === 'voice') S.noVoice = !S.noVoice; else S.eras = S.eras.includes(id) ? S.eras.filter(x => x !== id) : [...S.eras, id]; }
+    else if (OPEN === 'sort'){ S.sort = id; OPEN = null; renderPanel(); runSearch(); return; }
+    if (OPEN === 'moment') OPEN = null;
+    saveState(); renderPanel(); pick3(); });
+}
+function placeOverlays(){ const b = $('bar').getBoundingClientRect(); $('pop').style.top = (b.bottom + 6) + 'px'; $('say').style.top = (b.bottom + 8) + 'px'; }
+document.addEventListener('pointerdown', e => { if (OPEN && !$('pop').contains(e.target) && !e.target.closest('.pill')){ OPEN = null; renderPanel(); } });
 function runSearch(){
   const words = norm(S.q).split(/\s+/).filter(Boolean);
   let L = RECS.filter(r => words.every(w => r.hay.includes(w)));
   if (S.sort === 'artist') L.sort((a, b) => a.artist.localeCompare(b.artist) || (a.year || 0) - (b.year || 0));
   else if (S.sort === 'year') L.sort((a, b) => (a.year || 9999) - (b.year || 9999));
   else if (S.sort === 'random') L.sort(() => Math.random() - .5);
-  $('meta').textContent = RECS.length ? `${L.length} disque${L.length > 1 ? 's' : ''}${words.length ? ' trouvé' + (L.length > 1 ? 's' : '') : ' dans ta collection'} · molette ou glisser pour feuilleter` : '';
+  $('say').textContent = RECS.length ? `${L.length} disque${L.length > 1 ? 's' : ''}${words.length ? ' trouvé' + (L.length > 1 ? 's' : '') : ''} · molette pour feuilleter` : '';
   setStack(L, 0); focus = 0;
 }
 function setMode(m){
-  S.mode = m; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  $('selUI').style.display = m === 'sel' ? 'flex' : 'none'; $('colUI').style.display = m === 'col' ? 'flex' : 'none';
+  S.mode = m; OPEN = null; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   NODES.forEach(n => n.remove()); NODES.clear(); lastCard = -1; focus = 0;
-  if (m === 'sel') pick3(); else runSearch();
+  renderPanel(); if (m === 'sel') pick3(); else { runSearch(); searchEl.focus(); }
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
-$('search').addEventListener('input', e => { S.q = e.target.value; runSearch(); });
-$('go').onclick = () => { $('go').classList.remove('spin'); void $('go').offsetWidth; $('go').classList.add('spin'); NODES.forEach(n => n.remove()); NODES.clear(); focus = -1.5; pick3(); };
-addEventListener('resize', geom);
+// la sélection suit la journée : nouveau moment → nouvelle sélection, et un renouvellement chaque heure
+let lastAuto = momentAuto(), lastPick = Date.now();
+setInterval(() => { if (S.mode !== 'sel' || OPEN) return; const m = momentAuto();
+  if ((m !== lastAuto && !S.moment) || Date.now() - lastPick > 3600e3){ lastAuto = m; NODES.forEach(n => n.remove()); NODES.clear(); focus = -1.5; renderPanel(); pick3(); } }, 60e3);
+addEventListener('resize', () => { geom(); placeOverlays(); });
+
 
 // =====================================================================
 //  Démo (sans Discogs)
