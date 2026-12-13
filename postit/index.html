@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-it</title>
+<style>
+  :root {
+    --callout: #4F462F;               /* jaune Notion (mode sombre) */
+    --text: rgba(255, 255, 255, 0.88);
+    --muted: rgba(255, 255, 255, 0.42);
+    --placeholder: rgba(255, 255, 255, 0.30);
+    --strike: rgba(255, 255, 255, 0.62);
+    --hover: rgba(255, 255, 255, 0.055);
+    --select: rgba(35, 131, 226, 0.32);
+  }
+  html.light {
+    --callout: #FBF3DB;
+    --text: #37352F;
+    --muted: rgba(55, 53, 47, 0.45);
+    --placeholder: rgba(55, 53, 47, 0.35);
+    --strike: rgba(55, 53, 47, 0.55);
+    --hover: rgba(55, 53, 47, 0.06);
+    --select: rgba(35, 131, 226, 0.22);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--text);
+  }
+  html { height: 100%; }
+  body {
+    min-height: 100%;
+    padding: 2px 2px 40px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  body::-webkit-scrollbar { display: none; }
+  ::selection { background: var(--select); }
+
+  #board { display: flex; flex-direction: column; }
+
+  /* --- enveloppe animée (hauteur 0 -> auto) --- */
+  .wrap {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 0.38s cubic-bezier(.2, .8, .2, 1), opacity 0.3s ease, margin 0.38s cubic-bezier(.2, .8, .2, 1);
+    margin-bottom: 10px;
+  }
+  .wrap > .inner { overflow: hidden; min-height: 0; }
+  .wrap.closed { grid-template-rows: 0fr; opacity: 0; margin-bottom: 0; }
+
+  /* --- callout --- */
+  .callout {
+    background: var(--callout);
+    border-radius: 8px;
+    padding: 18px 22px 14px 20px;
+    transform-origin: top center;
+  }
+  .wrap.entering .callout { animation: pop 0.42s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes pop {
+    from { transform: translateY(-6px) scale(0.985); }
+    to   { transform: none; }
+  }
+
+  .title {
+    font-weight: 600;
+    font-size: 17px;
+    line-height: 1.4;
+    outline: none;
+    padding: 2px 2px;
+    margin-bottom: 8px;
+    word-break: break-word;
+    min-height: 1.4em;
+  }
+  .title:empty::before {
+    content: attr(data-ph);
+    color: var(--placeholder);
+    pointer-events: none;
+  }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    position: relative;
+    padding: 3px 2px 3px 26px;
+    word-break: break-word;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: calc(3px + 0.75em - 3px);
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: opacity 0.4s ease 0.2s;
+  }
+  li.entering { animation: liIn 0.32s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes liIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+  }
+  li.leaving {
+    transition: height 0.28s ease, opacity 0.2s ease, padding 0.28s ease;
+    opacity: 0; overflow: hidden;
+  }
+
+  /* texte rayable : la ligne est un fond qui se dessine de gauche à droite,
+     ligne après ligne si le texte passe sur plusieurs lignes */
+  .txt {
+    outline: none;
+    cursor: pointer;
+    background-image: linear-gradient(var(--strike), var(--strike));
+    background-repeat: no-repeat;
+    background-position: 0 58%;
+    background-size: 0% 1.5px;
+    transition: background-size 0.55s cubic-bezier(.65, 0, .35, 1), color 0.4s ease 0.3s;
+    border-radius: 2px;
+  }
+  .txt:hover { background-color: var(--hover); }
+  li.done .txt { background-size: 100% 1.5px; color: var(--muted); }
+  li.done::before { opacity: 0.45; }
+  .txt[contenteditable="true"] {
+    cursor: text;
+    background-color: transparent;
+    background-size: 0% 1.5px;
+    transition: none;
+  }
+
+  /* ligne d'ajout */
+  li.adder::before { opacity: 0; transition: opacity 0.2s ease; }
+  .callout:hover li.adder::before,
+  li.adder:focus-within::before { opacity: 0.35; }
+  .input {
+    display: block;
+    outline: none;
+    min-height: 1.5em;
+    cursor: text;
+  }
+  .input:empty::before {
+    content: attr(data-ph);
+    color: var(--placeholder);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .callout:hover .input:empty::before,
+  .input:focus:empty::before { opacity: 1; }
+
+  /* bouton nouveau post-it (à gauche, jamais en haut à droite) */
+  .add {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 3px 8px 3px 6px;
+    border-radius: 6px;
+    color: var(--placeholder);
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .add:hover { background: var(--hover); color: var(--muted); }
+  .add:active { transform: scale(0.98); }
+  .add svg { width: 14px; height: 14px; transition: transform 0.25s ease; }
+  .add:hover svg { transform: rotate(90deg); }
+
+  /* petit témoin de synchro, discret */
+  #sync {
+    width: 5px; height: 5px; border-radius: 50%;
+    margin-left: 4px;
+    background: transparent;
+    transition: background 0.3s ease, opacity 0.3s ease;
+  }
+  #sync[data-s="busy"] { background: var(--placeholder); animation: blink 1s ease-in-out infinite; }
+  #sync[data-s="err"]  { background: #FF6B1A; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+</style>
+</head>
+<body>
+<div id="board"></div>
+<div class="add" id="add" role="button" tabindex="0">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+  Nouveau post-it
+  <span id="sync" title="Synchronisation"></span>
+</div>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme') === 'light') document.documentElement.classList.add('light');
+
+  // ---- synchro Cloudflare ----
+  // L'adresse du Worker est ici ; la clé secrète est passée dans l'URL de l'embed (?key=...)
+  // pour ne jamais apparaître dans le dépôt GitHub public.
+  const API = params.get('api') || 'https://postit.tom-kleinberg.workers.dev';
+  const SECRET = params.get('key') || '';
+  const SYNC = !!SECRET;
+
+  const KEY = 'notion-postit-v1';
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  const seed = [{
+    id: uid(),
+    title: 'DEADLINE FESTIVALS',
+    items: [
+      { id: uid(), text: 'planche contact festival 15 décembre', done: false },
+      { id: uid(), text: "Festival d'Hyères 15 janvier", done: false },
+      { id: uid(), text: 'picto mars date de fin', done: false },
+      { id: uid(), text: 'Agents associés avril', done: false },
+    ],
+  }];
+
+  let state = seed, updated = 0;
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (Array.isArray(raw)) state = raw;                       // ancien format
+    else if (raw && Array.isArray(raw.notes)) { state = raw.notes; updated = raw.updated || 0; }
+  } catch (e) {}
+
+  const dot = document.getElementById('sync');
+  const setStatus = s => { if (dot) dot.dataset.s = s; };
+
+  const writeLocal = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ updated, notes: state })); } catch (e) {}
+  };
+
+  let pushTimer = null, dirty = false, pushing = false;
+  const save = () => {
+    updated = Date.now();
+    writeLocal();
+    if (!SYNC) return;
+    dirty = true;
+    setStatus('busy');
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(push, 700);
+  };
+
+  async function push() {
+    if (pushing) { clearTimeout(pushTimer); pushTimer = setTimeout(push, 400); return; }
+    pushing = true;
+    const snapshot = updated;
+    try {
+      const r = await fetch(API, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Key': SECRET },
+        body: JSON.stringify({ updated, notes: state }),
+      });
+      if (r.status === 409) {                            // un autre appareil a plus récent
+        const remote = await r.json();
+        dirty = false; setStatus('ok');
+        if (remote && Array.isArray(remote.notes)) {
+          state = remote.notes; updated = remote.updated;
+          writeLocal(); renderAll();
+        }
+        pushing = false;
+        return;
+      }
+      if (!r.ok) throw new Error(r.status);
+      if (snapshot === updated) { dirty = false; setStatus('ok'); }
+    } catch (e) {
+      setStatus('err');
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(push, 8000);               // on réessaie plus tard
+    }
+    pushing = false;
+  }
+
+  const board = document.getElementById('board');
+  const isEditing = () => {
+    const a = document.activeElement;
+    return a && a !== document.body && board.contains(a);
+  };
+
+  async function pull() {
+    if (!SYNC || dirty || isEditing()) return;
+    try {
+      const r = await fetch(API, { headers: { 'X-Key': SECRET }, cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const remote = await r.json();
+      setStatus('ok');
+      if (!remote || !Array.isArray(remote.notes)) {   // base vide : on envoie ce qu'on a
+        save();
+        return;
+      }
+      if (remote.updated > updated && !dirty && !isEditing()) {
+        state = remote.notes;
+        updated = remote.updated;
+        writeLocal();
+        renderAll();
+      } else if (remote.updated < updated) {
+        dirty = true; push();                              // cet appareil est plus récent
+      }
+    } catch (e) { setStatus('err'); }
+  }
+
+  // ---------- helpers ----------
+  function caretToEnd(el) {
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  const clean = s => s.replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+
+  function plainPaste(e, onMulti) {
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+    const lines = t.split(/\r?\n/).map(clean).filter(Boolean);
+    if (lines.length > 1 && onMulti) onMulti(lines);
+    else document.execCommand('insertText', false, lines[0] || '');
+  }
+
+  function removeLi(li, cb) {
+    li.style.height = li.offsetHeight + 'px';
+    li.offsetHeight;
+    li.classList.add('leaving');
+    li.style.height = '0px';
+    li.style.paddingTop = li.style.paddingBottom = '0px';
+    setTimeout(() => { li.remove(); cb && cb(); }, 300);
+  }
+
+  // ---------- rendu d'une ligne ----------
+  function renderItem(note, item, animate) {
+    const li = document.createElement('li');
+    if (item.done) li.classList.add('done');
+    if (animate) li.classList.add('entering');
+    const txt = document.createElement('span');
+    txt.className = 'txt';
+    txt.textContent = item.text;
+    li.appendChild(txt);
+
+    let timer = null;
+    txt.addEventListener('click', () => {
+      if (txt.isContentEditable) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        item.done = !item.done;
+        li.classList.toggle('done', item.done);
+        save();
+      }, 220);
+    });
+    // double-clic = corriger le texte
+    txt.addEventListener('dblclick', e => {
+      e.preventDefault();
+      clearTimeout(timer);
+      txt.contentEditable = 'true';
+      caretToEnd(txt);
+    });
+    const commit = () => {
+      if (!txt.isContentEditable) return;
+      txt.contentEditable = 'false';
+      const v = clean(txt.textContent);
+      if (!v) {
+        note.items = note.items.filter(i => i !== item);
+        save();
+        removeLi(li);
+      } else {
+        item.text = v;
+        txt.textContent = v;
+        save();
+      }
+    };
+    txt.addEventListener('keydown', e => {
+      if (!txt.isContentEditable) return;
+      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); txt.blur(); }
+    });
+    txt.addEventListener('blur', commit);
+    txt.addEventListener('paste', e => plainPaste(e));
+    return li;
+  }
+
+  // ---------- rendu d'un post-it ----------
+  function renderNote(note, animate) {
+    const wrap = document.createElement('div');
+    wrap.className = 'wrap';
+    const inner = document.createElement('div');
+    inner.className = 'inner';
+    const box = document.createElement('div');
+    box.className = 'callout';
+
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.contentEditable = 'true';
+    title.spellcheck = false;
+    title.dataset.ph = 'Titre';
+    title.textContent = note.title;
+
+    const ul = document.createElement('ul');
+    note.items.forEach(it => ul.appendChild(renderItem(note, it, false)));
+
+    const adder = document.createElement('li');
+    adder.className = 'adder';
+    const input = document.createElement('span');
+    input.className = 'input';
+    input.contentEditable = 'true';
+    input.spellcheck = false;
+    input.dataset.ph = 'Écrire quelque chose…';
+    adder.appendChild(input);
+    ul.appendChild(adder);
+
+    const addLine = text => {
+      const item = { id: uid(), text, done: false };
+      note.items.push(item);
+      ul.insertBefore(renderItem(note, item, true), adder);
+    };
+
+    title.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.focus(); }
+    });
+    title.addEventListener('input', () => { note.title = clean(title.textContent); save(); });
+    title.addEventListener('blur', () => { title.textContent = note.title; });
+    title.addEventListener('paste', e => plainPaste(e));
+
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = clean(input.textContent);
+        if (v) { addLine(v); input.textContent = ''; save(); }
+      } else if (e.key === 'Escape') {
+        input.blur();
+      }
+    });
+    input.addEventListener('blur', () => {
+      const v = clean(input.textContent);
+      if (v) { addLine(v); save(); }
+      input.textContent = '';
+    });
+    input.addEventListener('paste', e => plainPaste(e, lines => {
+      lines.forEach(addLine);
+      input.textContent = '';
+      save();
+    }));
+
+    // post-it laissé vide -> il disparaît
+    box.addEventListener('focusout', e => {
+      if (box.contains(e.relatedTarget)) return;
+      setTimeout(() => {
+        if (box.contains(document.activeElement)) return;
+        if (!note.title && note.items.length === 0 && !clean(input.textContent)) {
+          state = state.filter(n => n !== note);
+          save();
+          wrap.classList.add('closed');
+          setTimeout(() => wrap.remove(), 400);
+        }
+      }, 0);
+    });
+
+    box.append(title, ul);
+    inner.appendChild(box);
+    wrap.appendChild(inner);
+
+    if (animate) {
+      wrap.classList.add('closed', 'entering');
+      requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.remove('closed')));
+      setTimeout(() => wrap.classList.remove('entering'), 500);
+    }
+    return { wrap, title };
+  }
+
+  function renderAll() {
+    board.innerHTML = '';
+    state.forEach(n => board.appendChild(renderNote(n, false).wrap));
+  }
+  renderAll();
+
+  if (SYNC) {
+    setStatus('busy');
+    pull();
+    setInterval(pull, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+    window.addEventListener('focus', pull);
+    window.addEventListener('online', () => { if (dirty) push(); else pull(); });
+  }
+
+  const addBtn = document.getElementById('add');
+  const newNote = () => {
+    const note = { id: uid(), title: '', items: [] };
+    state.push(note);
+    save();
+    const { wrap, title } = renderNote(note, true);
+    board.appendChild(wrap);
+    setTimeout(() => title.focus(), 60);
+  };
+  addBtn.addEventListener('mousedown', e => e.preventDefault());
+  addBtn.addEventListener('click', newNote);
+  addBtn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); newNote(); } });
+})();
+</script>
+</body>
+</html>
