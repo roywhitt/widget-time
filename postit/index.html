@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Post-it</title>
 <style>
+  /* déclare le mode sombre : sans ça, le navigateur peint l'embed en blanc */
+  :root { color-scheme: dark; }
+  html.light { color-scheme: light; }
   :root {
     --callout: #4F462F;               /* jaune Notion (mode sombre) */
     --text: rgba(255, 255, 255, 0.88);
@@ -27,7 +31,7 @@
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
-    background: transparent;
+    background: transparent !important;
     color: var(--text);
     font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
     font-size: 16px;
@@ -60,7 +64,7 @@
   /* --- callout --- */
   .callout {
     background: var(--callout);
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 18px 22px 14px 20px;
     transform-origin: top center;
   }
