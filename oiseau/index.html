@@ -561,7 +561,7 @@ function chooseAct(d){
   if (x.cold) list.push('shiver', 'fluff');
   if (sunbath(d)) list.push('sun', 'sun');
   if (x.windy) return pick(['look', 'shiver', 'flick']);
-  if (!x.rain && !x.windy && !isNight(d) && Math.random() < .06) return 'visit';
+  if (!x.rain && !x.windy && !isNight(d) && Math.random() < .015) return 'visit';
   return pick(list);
 }
 const hasMug = d => { const h = d.getHours(), x = wx(); return h >= 6 && h < 11 && !x.windy && !(fete(d) && fete(d).hand); };
@@ -838,16 +838,23 @@ const ITEMS = { fleur: ['..ppp', '.pp.pp|y', '..ppp', '...g', '...g', '..gg'],
   cerise: ['....G', '...g.g', '..g..g', '.RR..RR', '.Rr..Rr', '.RR..RR'], feuille: ['...o', '.o.o.o', '.ooOoo', '..oOo', '...O', '...O'], houx: ['.G...G', 'GgG.GgG', '.GGRGG', '...RRR', '...GR'], lettre: ['WWWWWWWW', 'WkWWWWkW', 'WWkWWkWW', 'WWWRRWWW', 'WWWWWWWW'] };
 const ICOL = { p: 'pink', y: 'yel', g: 'grn', G: 'gd', R: 'red', r: 'redl', o: 'or', O: 'od', W: 'wh', k: 'gry' };
 function item(put, k, x, y, dir, col){ const L = ITEMS[k]; if (!L) return; L.forEach((row, j) => { [...row.split('|')[0]].forEach((ch, i) => { if (ICOL[ch]) put(Math.round(x) + (i - 3), Math.round(y) + j, col(ICOL[ch])); }); }); if (k === 'fleur') put(Math.round(x), Math.round(y) + 1, col('yel')); }
-let recent = [];
+// rythme : une activité de temps en temps, au hasard (en moyenne toutes les 30 min ; ?rythme=60 pour une par heure)
+// l'heure de la prochaine est gardée en mémoire : recharger la page ne relance rien
+const RYTHME = Math.max(1, +Q.get('rythme') || 30) * 60000, MEM = 'piou_activites';
+let recent = [], nextPlay = 0;
+const saveMem = () => { try { localStorage.setItem(MEM, JSON.stringify({ n: nextPlay, r: recent })); } catch (e) {} };
+const planPlay = () => { nextPlay = Date.now() + RYTHME * rnd(.6, 1.4); saveMem(); };
+{ let m = null; try { m = JSON.parse(localStorage.getItem(MEM)); } catch (e) {}
+  if (m && Array.isArray(m.r)) recent = m.r.filter(k => PLAYS[k]);
+  if (m && m.n > Date.now() && m.n < Date.now() + RYTHME * 1.4) nextPlay = m.n; else { nextPlay = Date.now() + RYTHME * rnd(.1, .5); saveMem(); } }
 function choosePlay(d){ // les vols attendent que les bulles se taisent, pour ne pas les bousculer
   const b = bird, x = wx(), F = fete(d) || {}, only = Q.get('act'); if (isNight(d) || Math.abs(b.x - perch.x) > 1 || Math.abs(b.y - perch.y) > 1) return null;
-  if (PLAYS[only]) return only; if (x.windy || x.storm) return null;
-  const quiet = chat.every(m => urgent(m._m)) && chatState === 'wait' && b.canFly, wet = x.rain || x.snow;
-  let L = Object.keys(PLAYS).filter(k => { const p = PLAYS[k]; return (quiet ? true : !p.fly) && (!wet || p.wet) && !(k === 'pendu' && F.obj) && !(x.fog && k === 'longuevue') && !(k === 'papillon' && x.cold && Math.random() < .7); });
+  if (PLAYS[only]) return only; if (Date.now() < nextPlay || x.windy || x.storm) return null;
+  const quiet = chat.every(m => urgent(m._m)) && chatState === 'wait' && b.canFly, wet = x.rain || x.snow; if (!quiet) return null;
+  let L = Object.keys(PLAYS).filter(k => { const p = PLAYS[k]; return (!wet || p.wet) && !(k === 'pendu' && F.obj) && !(x.fog && k === 'longuevue') && !(k === 'papillon' && x.cold && Math.random() < .7); });
   const old = recent.slice(-Math.ceil(L.length / 2)); L = L.filter(k => !old.includes(k));   // jamais deux fois de suite la même chose
-  const fl = L.filter(k => PLAYS[k].fly); if (!L.length || Math.random() > (quiet ? .85 : .45)) return null;
-  return pick(quiet && fl.length && Math.random() < .75 ? fl : L); }
-function startPlay(k, d){ const b = bird, p = PLAYS[k]; b.pl = { k, t: 0 }; b.act = null; b.hop = 0; b.flip = -1; if (p.init) p.init(b.pl, d); recent.push(k); recent = recent.slice(-8); if (p.fly){ b.canFly = false; b.flyCd = 25; if (chatState === 'wait') chatT = Math.max(chatT, p.dur); } }
+  return L.length ? pick(L) : null; }
+function startPlay(k, d){ const b = bird, p = PLAYS[k]; b.pl = { k, t: 0 }; b.act = null; b.hop = 0; b.flip = -1; if (p.init) p.init(b.pl, d); recent.push(k); recent = recent.slice(-8); planPlay(); if (p.fly){ b.canFly = false; b.flyCd = 25; if (chatState === 'wait') chatT = Math.max(chatT, p.dur); } }
 function endPlay(){ const b = bird, p = PLAYS[b.pl.k]; if (p.end) p.end(b); b.pl = null; b.x = perch.x; b.y = perch.y; b.hop = 0; b.flip = -1; b.nextAct = rnd(1.5, 4); }
 
 // ================= déplacement de l'oiseau =================
