@@ -275,6 +275,7 @@ function speakNext(){
   if (!m) return;
   const b = bubbleEl(m); $('bubs').appendChild(b); chat.push(b);
   while (chat.length > maxBubbles()) dropBubble(chat.find(x => !urgent(x._m)) || chat[0]);
+  bird.canFly = true;
   bird.talkT = Math.min(2.4, m.text.length / 42 + .3);
   layoutChat(true); requestAnimationFrame(() => b.classList.add('on'));
 }
@@ -295,7 +296,8 @@ function chatTick(dt){
 }
 function layoutChat(force){
   const bw = Math.min(215, Math.round(W_ * .7)); $('bubs').style.setProperty('--bw', bw + 'px'); $('bubs').style.setProperty('--fs', (bw < 200 ? 11.5 : 12) + 'px');
-  const beakX = (bird.x + 9 * bird.flip) * S, headTop = (bird.y - bird.hop - 27) * S;
+  // pendant ses activités, les bulles restent accrochées au poteau au lieu de le suivre partout
+  const beakX = ((bird.pl ? perch.x : bird.x) + 9 * bird.flip) * S, headTop = ((bird.pl ? perch.y : bird.y - bird.hop) - 27) * S;
   let tot0; tot0 = 0;
   let tot = chat.reduce((a, b) => a + b.offsetHeight + 10, 0);
   while (tot > headTop - 18 && chat.length > 1){ const old = chat.find(x => !urgent(x._m) && x !== chat[chat.length - 1]); if (!old) break; tot -= old.offsetHeight + 10; dropBubble(old); }
@@ -489,7 +491,7 @@ function drawObj(c, kind, X, Y, t, night){
 }
 
 // ================= l'oiseau =================
-const BW = 64, BO = { x: 32, y: 54 };
+const BW = 92, BO = { x: 46, y: 48 };
 const bcv = document.createElement('canvas'); bcv.width = bcv.height = BW; const bk = bcv.getContext('2d'); const bim = bk.createImageData(BW, BW);
 const bbuf = new Uint32Array(BW * BW);
 const C = s => { const n = parseInt(s.slice(1), 16); return 0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
@@ -506,23 +508,23 @@ const bpoly = (pts, c) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (c
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++){ const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y + .5) !== (yj > y + .5) && x + .5 < (xj - xi) * (y + .5 - yi) / (yj - yi) + xi) ins = !ins; }
     if (ins) bp(x, y, c); } };
 
-const bird = { x: -20, y: 10, state: 'arrive', t: 0, act: null, actT: 0, nextAct: 2, blink: 2, gx: 0, gy: 0, flip: 1, hop: 0, watch: null, landT: 0, perch: 'pole' };
+const bird = { x: -20, y: 10, state: 'arrive', t: 0, act: null, actT: 0, nextAct: 2, blink: 2, gx: 0, gy: 0, flip: -1, hop: 0, pl: null, canFly: true, flyCd: 0, away: 0, watch: null, landT: 0, perch: 'pole' };
 function birdPose(d, t, dt, L){
   const x = wx(), F = fete(d), h = d.getHours(), b = bird;
-  const asleep = isNight(d) && b.state === 'perch';
+  const asleep = isNight(d) && b.state === 'perch' && !b.pl;
   const pose = { bob: 0, fluff: 0, hx: 0, hy: 0, eye: 'open', beak: 0, wing: 'fold', tail: 0, feet: 'stand', squash: 0, grip: false };
   // respiration
   pose.bob = Math.sin(t * (asleep ? 1.6 : 2.6)) > .3 ? 1 : 0;
   if (b.state === 'arrive' || b.state === 'fly'){ pose.wing = Math.floor(t * 14) % 2 ? 'up' : 'down'; pose.feet = 'tuck'; pose.bob = 0; return pose; }
   if (b.landT > 0){ pose.wing = 'up'; pose.squash = 1; }
   if (asleep){ pose.eye = 'closed'; pose.hx = -1; pose.hy = 2; pose.fluff = 1; pose.beak = 0; return pose; }
-  if (x.windy){ pose.grip = true; pose.wing = 'grip'; pose.hy = 1; pose.fluff = 0; pose.eye = 'half';
+  if (x.windy && !b.pl){ pose.grip = true; pose.wing = 'grip'; pose.hy = 1; pose.fluff = 0; pose.eye = 'half';
     const gust = (Math.sin(t * 1.7) + Math.sin(t * 4.3) * .5 + 1.5) / 3; pose.lean = -(.12 + gust * .16) * bird.flip; pose.tail = Math.floor(t * 9) % 2; pose.ruffle = gust > .6; }
   // regard : souris, papillon, ou au hasard
   let tx = 0, ty = 0;
   if (mouse.in){ tx = clamp((mouse.x / S - b.x) / 18, -1, 1); ty = clamp((mouse.y / S - (b.y - 16)) / 18, -1, 1); }
   else if (b.watch && fxs.includes(b.watch)){ tx = clamp((b.watch.x - b.x) / 14, -1, 1); ty = clamp((b.watch.y - (b.y - 16)) / 14, -1, 1); }
-  else { tx = Math.sin(t * .4) > .6 ? 1 : Math.sin(t * .4) < -.7 ? -1 : 0; ty = Math.sin(t * .27) > .8 ? -1 : 0; }
+  else { tx = (Math.sin(t * .4) > -.2 ? 1 : Math.sin(t * .4) < -.85 ? -1 : 0) * b.flip; ty = Math.sin(t * .27) > .8 ? -1 : 0; }
   if (b.flip < 0) tx = -tx;
   b.gx += (tx - b.gx) * Math.min(1, dt * 8); b.gy += (ty - b.gy) * Math.min(1, dt * 8);
   // clignement
@@ -549,6 +551,7 @@ function birdPose(d, t, dt, L){
   if (b.talkT > 0 && !isNight(d)){ pose.beak = Math.floor(t * 9) % 2 ? 2 : 0; }
   if (b.chirp > 0){ b.chirp -= dt; pose.beak = Math.floor(b.chirp * 10) % 2 ? 2 : 0; pose.eye = 'happy'; }
   if (x.storm && flash > 0){ pose.fluff = 1; }
+  if (b.pl) PLAYS[b.pl.k].pose(pose, b, b.pl, t);
   return pose;
 }
 function chooseAct(d){
@@ -558,7 +561,7 @@ function chooseAct(d){
   if (x.cold) list.push('shiver', 'fluff');
   if (sunbath(d)) list.push('sun', 'sun');
   if (x.windy) return pick(['look', 'shiver', 'flick']);
-  if (!x.rain && !x.windy && Math.random() < .05) return 'visit';
+  if (!x.rain && !x.windy && !isNight(d) && Math.random() < .06) return 'visit';
   return pick(list);
 }
 const hasMug = d => { const h = d.getHours(), x = wx(); return h >= 6 && h < 11 && !x.windy && !(fete(d) && fete(d).hand); };
@@ -589,6 +592,7 @@ function outfit(d){
   else if (PROP === 'napkin') o.neck = o.neck || 'napkin';
   if (asleep && o.hand !== 'umbrella') o.hand = null;
   if (F.beak) o.beak = F.beak; if (F.back) o.back = F.back;
+  if (bird.pl){ const p = PLAYS[bird.pl.k]; if (!(p.dry && o.hand === 'umbrella')) o.hand = null; if (p.wear) p.wear(o, bird.pl); }
   if (Q.get('tenue')) Q.get('tenue').split(',').forEach(s => { const [k, v] = s.split(':'); o[k] = v; });
   return o;
 }
@@ -608,10 +612,11 @@ function drawBird(pose, o, t, wind){
   bpoly([[-5, -10 + b], [-14, -8 + b + ty], [-14, -5 + b + ty], [-5, -5 + b]], K.dk);
   bline(-6, -8 + b, -13, -7 + b + ty, K.br); bline(-7, -6 + b, -13, -5 + b + ty, K.dk2);
   // pattes
-  if (pose.feet === 'tuck'){ bp(-1, -1 + b, K.od); bp(2, -1 + b, K.od); }
+  const feet = () => { if (pose.feet === 'tuck'){ bp(-1, -1 + b, K.od); bp(2, -1 + b, K.od); }
   else { const fl = pose.feet === 'scratch' && pose.foot;
     bline(-1, -2, -1, -1 - (fl ? 1 : 0), K.od); bline(2, -2, 2, -1, K.od);
-    bline(-3, 0 - (fl ? 1 : 0), 0, 0 - (fl ? 1 : 0), K.or); bline(1, 0, 4, 0, K.or); bp(-3, 0 - (fl ? 1 : 0), K.od); bp(4, 0, K.od); }
+    bline(-3, 0 - (fl ? 1 : 0), 0, 0 - (fl ? 1 : 0), K.or); bline(1, 0, 4, 0, K.or); bp(-3, 0 - (fl ? 1 : 0), K.od); bp(4, 0, K.od); } };
+  const leaning = pose.rot && !pose.pv && pose.feet !== 'tuck'; if (!leaning) feet();
   // corps rond
   bell(0 + sh * .3, -8 + b, 7.8 + f, 7 + f, K.br);
   for (const [a, c] of [[-5, -4], [-3, -2], [-6, -6], [-1, -1]]) bp(a, c + b, K.md);
@@ -650,6 +655,8 @@ function drawBird(pose, o, t, wind){
   if (pose.beak){ brect(kx, ky - 2, kx + 3, ky - 2, K.or); bp(kx + 4, ky - 2, K.od); brect(kx, ky - 1, kx + 2, ky, K.ink); bp(kx + 1, ky, K.pink); brect(kx, ky + 1, kx + 2, ky + 1, K.od); }
   else { brect(kx, ky - 1, kx + 3, ky - 1, K.or); bp(kx + 4, ky - 1, K.od); bline(kx - 1, ky, kx + 2, ky, K.ink); }
   if (o.beak === 'muguet'){ bline(kx + 3, ky, kx + 8, ky - 6, K.grn); bp(kx + 6, ky - 3, K.wh); bp(kx + 7, ky - 2, K.wh); bp(kx + 8, ky - 5, K.wh); bp(kx + 9, ky - 4, K.wh); bp(kx + 5, ky - 1, K.grn); }
+  if (o.beak === 'worm') for (let i = 0; i < 7; i++) bp(kx + 3 + Math.round(Math.sin(t * 14 + i * .9)), ky - 2 + i, i % 2 ? K.pink : K.pkd);
+  else if (ITEMS[o.beak]) item((x, y, c) => bp(x, y, c), o.beak, kx + 5, ky - 1, 1, n => K[n]);
   // ---- cou
   const nk = o.neck;
   if (nk === 'scarf'){ brect(-1 + hx, -11 + b, 8, -9 + b, K.org); for (let x = 0; x <= 8; x += 3) bline(x, -11 + b, x, -9 + b, K.wh);
@@ -698,8 +705,14 @@ function drawBird(pose, o, t, wind){
   if (hd === 'crepe'){ bell(10, -8 + b, 4, 1.3, K.yel); bp(9, -8 + b, K.yd); bp(11, -9 + b, K.yd); }
   if (hd === 'flag'){ bline(9, -3 + b, 9, -20 + b, K.blk); brect(10, -20 + b, 11, -16 + b, K.blue); brect(12, -20 + b, 13, -16 + b, K.wh); brect(14, -20 + b, 15, -16 + b, K.red); }
   if (hd === 'popcorn'){ brect(8, -10 + b, 12, -5 + b, K.red); for (let x = 8; x <= 12; x += 2) bline(x, -10 + b, x, -5 + b, K.wh); bell(10, -11 + b, 2.6, 1.4, K.cre); }
+  if (pose.spy > 1){ const n = pose.spy, y0 = ey + 1; brect(ex + 2, y0 - 1, ex + 2 + Math.min(n, 5), y0 + 1, K.yd); bline(ex + 2, y0 - 1, ex + 2 + Math.min(n, 5), y0 - 1, K.yel); if (n > 5){ brect(ex + 8, y0 - 1, ex + 2 + Math.min(n, 9), y0 + 1, K.od); } if (n > 9){ brect(ex + 12, y0 - 2, ex + 2 + n, y0 + 2, K.yd); bline(ex + 12, y0 - 2, ex + 2 + n, y0 - 2, K.yel); brect(ex + 2 + n, y0 - 1, ex + 2 + n, y0 + 1, K.bl2); } bell(ex + 6, y0 + 4, 2.4, 2.4, K.dk); }
   if (hd && hd !== 'umbrella' && W2 === 'fold'){ bell(7.5, -6 + b + (hd === 'mug' && sip ? -5 : 0), 3, 2.4, K.dk); bline(6, -5 + b, 9, -7 + b, K.dk2); }
   if (hd === 'umbrella' && W2 === 'fold') bell(6, -8 + b, 2.6, 2, K.dk);
+  // il se penche, se renverse : on tourne tout le dessin autour d'un point (ses pattes ou son ventre)
+  if (pose.rot){ const [px, py] = pose.pv || [0, -4], cs = Math.cos(pose.rot), sn = Math.sin(pose.rot), src0 = bbuf.slice(); bbuf.fill(0);
+    for (let y = 0; y < BW; y++) for (let x = 0; x < BW; x++){ const dx = (x - BO.x) * FLIP - px, dy = y - BO.y - py, ox = Math.round(BO.x + (px + dx * cs + dy * sn) * FLIP), oy = Math.round(BO.y + py - dx * sn + dy * cs);
+      if (ox >= 0 && oy >= 0 && ox < BW && oy < BW) bbuf[y * BW + x] = src0[oy * BW + ox]; } }
+  if (leaning) feet();
   // contour : un pixel sombre autour de tout
   const src = bbuf.slice(), sd = FLIP > 0 ? 1 : -1;
   for (let y = 0; y < BW; y++) for (let x = 0; x < BW; x++){ const i = y * BW + x; if (src[i]) continue;
@@ -711,6 +724,132 @@ function drawBird(pose, o, t, wind){
   new Uint32Array(bim.data.buffer).set(bbuf); bk.putImageData(bim, 0, 0);
 }
 
+// ================= ses activités : de petites scènes avec un début et une fin =================
+// ?act=ver (ou picore, papillon, looping, livraison, gum, plume, funambule, pendu, danse, ballon, longuevue) pour en voir une en boucle
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1), es = f => f * f * (3 - 2 * f), sg = (t, a, b) => es(seg(t, a, b));
+const flap = (p, t) => { p.wing = Math.floor(t * 14) % 2 ? 'up' : 'down'; p.feet = 'tuck'; p.bob = 0; };
+const dot = (c, col, x, y, w = 1, h = 1) => { c.fillStyle = col; P(c, Math.round(x), Math.round(y), w, h); };
+const note = (x, y) => fxs.push({ kind: 'note', x, y, t: 0, y0: 1 });
+const goTo = (b, x0, y0, x1, y1, f, arc) => { b.x = lerp(x0, x1, f); b.y = lerp(y0, y1, f) - Math.sin(f * Math.PI) * arc; };
+// l'asticot : corps rose qui se plisse en avançant (dir : v = vertical, h = horizontal)
+function worm(c, x, y, t, v){ const pts = []; for (let i = 0; i < 10; i++){ const h = Math.round(Math.sin(i / 9 * Math.PI) * (1.2 + Math.sin(t * 8)) * 1.5); pts.push(v ? [x - h, y + i] : [x + i, y - h]); }
+  for (const [px, py] of pts) dot(c, '#6b2440', px - 1, py - 2, 3, 4); pts.forEach(([px, py], i) => { dot(c, i % 3 === 2 ? '#e0708c' : '#ff9fb2', px, py - 1, v ? 2 : 1, v ? 1 : 2); });
+  const [hx, hy] = pts[0]; dot(c, '#ffc2cc', hx, hy - 1, 2, 2); dot(c, '#1d1411', hx, hy - 1); }
+function wireY(x){ const w = wx(), i0 = pole.x - 15, f = clamp((i0 - x) / (i0 + 2), 0, 1), sway = w.breezy ? Math.sin(performance.now() / 1000 * 1.4) * .6 : 0;
+  return lerp(pole.y + 4, pole.y + 1, f) + 28 * f * (1 - f) + sway * Math.sin(f * Math.PI); }
+const PLAYS = {
+  // 1. un petit plateau de graines descend au bout d'une ficelle, il picore
+  picore: { dur: 9.6, wet: 1,
+    up(b, p){ const k = (p.t - 1.5) / .5; p.peck = p.t > 1.5 && p.t < 7.6 && Math.floor(k) % 5 !== 4 ? Math.abs(Math.sin(k * Math.PI)) : 0; p.seeds = 9 - Math.floor(seg(p.t, 1.5, 7.6) * 9); },
+    pose(o, b, p, t){ o.rot = p.t > 1.5 && p.t < 7.6 && p.peck ? .5 + p.peck * .42 : 0; if (p.t > 1.5 && !p.peck && p.t < 8.6){ o.beak = Math.floor(t * 9) % 2 ? 2 : 0; o.eye = 'happy'; } if (p.t < 1.5){ b.gx = 1; b.gy = -1 + seg(p.t, 0, 1.3) * 2; } },
+    front(c, b, p, t){ const x = perch.x - 17, y = lerp(-8, perch.y, sg(p.t, 0, 1.3)) - sg(p.t, 8.2, 9.6) * (perch.y + 12) + (p.peck > .9 ? 1 : 0);
+      c.fillStyle = 'rgba(40,28,22,.75)'; for (let i = 0; i < y - 7; i++) P(c, x, i); for (let i = 0; i < 6; i++){ P(c, x - i, y - 7 + i); P(c, x + i, y - 7 + i); }
+      dot(c, '#3b2418', x - 7, y, 15, 3); dot(c, '#b07a4c', x - 6, y, 13, 1); dot(c, '#8a5a36', x - 6, y + 1, 13, 1);
+      for (let i = 0; i < p.seeds; i++) dot(c, i % 3 ? '#ffd23f' : '#f3e3c3', x - 5 + (i * 5) % 11, y - 1 - (i > 7 ? 1 : 0));
+      if (p.peck > .6) for (let i = 0; i < 3; i++) dot(c, '#ffd23f', x - 3 + i * 4 + Math.sin(t * 30 + i) * 2, y - 3 - (p.peck - .6) * 9 + i); } },
+  // 2. l'asticot qui grimpe au poteau, et lui qui se penche pour l'attraper
+  ver: { dur: 11, wet: 1,
+    init(p){ p.win = Math.random() < .45; },
+    hit(p){ let h = 0; for (const a of [5.2, 6.3, 7.4]) h = Math.max(h, Math.sin(seg(p.t, a, a + .55) * Math.PI)); return h; },
+    pose(o, b, p, t){ const h = this.hit(p), T = p.t; b.gx = 1; b.gy = 1;
+      o.rot = T < 1 ? 0 : T < 5 ? sg(T, 1, 1.8) * .35 + sg(T, 3.6, 4.6) * .4 : T < 8 ? .75 + h * .58 : .75 * (1 - sg(T, 8, 8.5));
+      if (h > .1) o.beak = h > .75 ? 0 : 2; if (T > 5 && T < 8) o.wing = Math.floor(t * 10) % 2 ? 'mid' : 'fold'; o.tail = T > 4 && T < 8 ? Math.floor(t * 7) % 2 : 0;
+      if (T > 8.4){ if (p.win){ o.eye = 'happy'; o.beak = T > 9.4 && T < 10.2 ? Math.floor(t * 10) % 2 * 2 : 0; } else { o.eye = 'wide'; b.gy = 1; } } },
+    wear(o, p){ if (p.win && p.t > 7.7 && p.t < 9.4) o.beak = 'worm'; },
+    front(c, b, p, t){ const T = p.t, X = pole.x, Y = pole.y;
+      if (T < 3.4){ worm(c, X - 2, lerp(Math.min(AH, Y + 62), Y + 2, seg(T, 0, 3.4)), t, true); return; }
+      if (T < 7.7){ const d = [5.2, 6.3].some(a => T > a + .12 && T < a + .7) ? 5 : 0, up = d ? 3 : 0; worm(c, Math.round(lerp(X - 4, X - 15, seg(T, 3.4, 4.8))) + d, Y + 6 - up, t, false); return; }
+      if (p.win) return;                                                   // raté : il s'échappe en parachute
+      const f = seg(T, 7.7, 11), x = X - 15 - f * 14 + Math.sin(T * 3) * 2, y = Y + 6 + f * 60;
+      c.fillStyle = '#ff5b2e'; for (let i = -5; i <= 5; i++) P(c, Math.round(x) + 3 + i, Math.round(y - 9 + i * i * .12), 1, 2); dot(c, '#fbfbf7', x + 3, y - 9, 1, 2); dot(c, '#fbfbf7', x, y - 9, 1, 2); dot(c, '#fbfbf7', x + 6, y - 9, 1, 2);
+      for (let i = 0; i < 5; i++){ dot(c, '#2a1b16', x - 1 + i * .7, y - 5 + i); dot(c, '#2a1b16', x + 7 - i * .7, y - 5 + i); } worm(c, Math.round(x), Math.round(y), t, false); } },
+  // 3. il court après un papillon
+  papillon: { dur: 9.5, fly: 1, init(p){ p.c = pick(['#7cc4ff', '#ffd23f', '#f688b5', '#ff8a4c']); p.s = rnd(0, 6); },
+    at(p, T){ const a = T * 1.15 + p.s; return [AW * .47 + Math.sin(a) * AW * .27 + Math.sin(T * 5) * 1.5, perch.y - 44 + Math.sin(a * 1.7) * 17 + Math.sin(T * 7) * 2 - sg(T, 7.6, 9.5) * perch.y]; },
+    up(b, p){ const w = sg(p.t, .7, 1.8) * (1 - sg(p.t, 7.4, 8.9)), [x, y] = this.at(p, Math.min(7.6, p.t - .5)), nx = lerp(perch.x, x + 5, w), ny = lerp(perch.y, y + 16, w); const vx = nx - b.x; p.vx = lerp(p.vx || 0, vx, .15); b.x = nx; b.y = ny; p.w = w;
+      if (p.t > 8) b.flip = -1; else if (Math.abs(p.vx) > .3) b.flip = p.vx > 0 ? 1 : -1; },
+    pose(o, b, p, t){ if (p.w > .02 && p.t > .7){ flap(o, t); o.beak = Math.sin(p.t * 5) > .3 ? 2 : 0; o.rot = clamp(Math.abs(p.vx) * .3, 0, .3); } else b.gy = -1; },
+    front(c, b, p, t){ const [x, y] = this.at(p, p.t), o = Math.floor(t * 11) % 2; dot(c, '#1d1411', x, y - 1, 1, 4); if (o){ dot(c, p.c, x - 3, y - 2, 3, 3); dot(c, p.c, x + 1, y - 2, 3, 3); dot(c, p.c, x - 2, y + 1, 2, 2); dot(c, p.c, x + 1, y + 1, 2, 2); dot(c, '#fbfbf7', x - 2, y - 1); dot(c, '#fbfbf7', x + 2, y - 1); } else { dot(c, p.c, x - 1, y - 3, 1, 5); dot(c, p.c, x + 1, y - 3, 1, 5); } } },
+  // 4. deux loopings, il sort à gauche et revient par la droite
+  looping: { dur: 7.4, fly: 1, init(p){ p.tr = []; },
+    up(b, p, dt){ const T = p.t, cx0 = AW * .42, cy0 = perch.y - 42, R = 15; b.flip = -1; p.a = 0;
+      if (T < 1.1) goTo(b, perch.x, perch.y, cx0, cy0 + R + 9, sg(T, .1, 1.1), 0);
+      else if (T < 3.9){ p.a = seg(T, 1.1, 3.9) * Math.PI * 4; b.x = cx0 - Math.sin(p.a) * R; b.y = cy0 + Math.cos(p.a) * R + 9; }
+      else if (T < 5) goTo(b, cx0, cy0 + R + 9, -22, cy0 - 6, seg(T, 3.9, 5) ** 1.4, 0);
+      else goTo(b, AW + 22, perch.y - 38, perch.x, perch.y, 1 - (1 - seg(T, 5.4, 7)) ** 2, 0);
+      if (T > .8 && T < 5) p.tr.push([b.x + 6, b.y - 8, T]); p.tr = p.tr.filter(q => T - q[2] < 1.1); },
+    pose(o, b, p, t){ if (p.t < 7) flap(o, t); o.rot = -p.a; o.pv = [0, -9]; if (p.a) o.eye = 'happy'; if (p.t > 7) o.wing = 'up'; },
+    back(c, b, p){ p.tr.forEach((q, i) => { if (i % 5 < 2){ c.fillStyle = `rgba(255,255,255,${.75 * (1 - (p.t - q[2]) / 1.1)})`; P(c, q[0], q[1], 1, 1); } }); } },
+  // 5. il part faire une course et rapporte quelque chose de saison
+  livraison: { dur: 9.4, fly: 1, init(p, d){ p.it = pick([{ printemps: 'fleur', ete: 'cerise', automne: 'feuille', hiver: 'houx' }[saison(d)], 'lettre', { printemps: 'fleur', ete: 'cerise', automne: 'feuille', hiver: 'houx' }[saison(d)]]); },
+    up(b, p){ const T = p.t; b.flip = -1; if (T < 1.4) goTo(b, perch.x, perch.y, -22, perch.y - 46, seg(T, .1, 1.4) ** 1.5, 0); else goTo(b, AW + 22, perch.y - 40, perch.x, perch.y, 1 - (1 - seg(T, 2.8, 4.8)) ** 2, 0); },
+    pose(o, b, p, t){ const T = p.t; if (T < 4.8) flap(o, t); else if (T < 7){ o.eye = 'happy'; o.hy = Math.floor(T * 4) % 2 ? -1 : 0; } else if (T < 8.6){ b.gx = 1; b.gy = 1; o.rot = .3 * Math.sin(seg(T, 7, 8.6) * Math.PI); } },
+    wear(o, p){ if (p.t > 2.6 && p.t < 7) o.beak = p.it; },
+    front(c, b, p){ const T = p.t; if (T < 7) return; const f = T - 7; item((x, y, q) => dot(c, q, x, y), p.it, perch.x - 13 - Math.sin(f * 3) * 4, perch.y - 13 + f * f * 26 + f * 8, -1, x => HEX[x]); } },
+  // 6. la bulle de chewing-gum
+  gum: { dur: 7, wet: 1, dry: 1,
+    r(T){ return T < 1.6 || T > 4.5 ? 0 : 1 + es(seg(T, 1.6, 4.4)) * 7.5 + Math.sin(T * 9) * .35; },
+    pose(o, b, p, t){ const T = p.t; if (T < 1.6) o.beak = Math.floor(T * 7) % 2 ? 2 : 0; else if (T < 4.5){ o.beak = 0; b.gx = 1; o.fluff = T > 3.4 ? 1 : 0; o.eye = T > 3.6 ? 'wide' : o.eye; o.rot = -.12; } else if (T < 5.6){ o.eye = T < 5 ? 'wide' : 'closed'; o.hx = -1; o.beak = 0; } else o.beak = Math.floor(T * 8) % 2 ? 2 : 0; },
+    front(c, b, p, t){ const T = p.t, r = this.r(T), x = b.x + 11 * b.flip, y = b.y - 16;
+      if (r){ const X = x + r * b.flip; c.fillStyle = '#b8447a'; disc(c, X, y, r + 1); c.fillStyle = '#f688b5'; disc(c, X, y, r); if (r > 3){ dot(c, '#ffd9e8', X - r * .45, y - r * .5, 2, 1); dot(c, '#ffd9e8', X - r * .6, y - r * .3, 1, 2); } }
+      else if (T >= 4.5 && T < 5.7){ const f = T - 4.5; for (let i = 0; i < 9; i++){ const a = i * .7; dot(c, i % 2 ? '#f688b5' : '#ffd9e8', x + 6 * b.flip + Math.cos(a) * (5 + f * 16), y + Math.sin(a) * (5 + f * 13) + f * f * 14); } dot(c, '#f688b5', x - 4 * b.flip, y - 1, 3, 2); dot(c, '#f688b5', x - 7 * b.flip, y + 2, 2, 2); } } },
+  // 7. il souffle sur une plume pour qu'elle ne touche pas terre
+  plume: { dur: 9.6,
+    y(T){ return T < 2 ? lerp(-6, perch.y - 25, seg(T, 0, 2)) : T < 6.8 ? perch.y - 25 - Math.abs(Math.sin((T - 2) / 1.6 * Math.PI)) * 24 : perch.y - 25 + (T - 6.8) * 34; },
+    x(T){ return perch.x - 9 + Math.sin(T * 2.6) * 4 - Math.max(0, T - 6.8) * 5; },
+    pose(o, b, p){ const T = p.t, k = ((T - 2) / 1.6) % 1; b.gx = .6; b.gy = T > 6.9 ? 1 : -1; if (T < 6.8){ o.rot = -.42 * sg(T, .4, 1.4); if (T > 1.9 && k < .3){ o.beak = 2; o.fluff = 1; } } else { o.rot = .3 * Math.sin(seg(T, 6.8, 9) * Math.PI); o.eye = T < 8 ? 'wide' : o.eye; } },
+    front(c, b, p){ const T = p.t, x = this.x(T), y = this.y(T), s = Math.sin(T * 2.6) > 0 ? 1 : -1, k = ((T - 2) / 1.6) % 1;
+      for (let i = -4; i <= 4; i++){ dot(c, '#fbfbf7', x + i, y - Math.abs(i) * .4 * s - (i > 0 ? 1 : 0), 1, i > 3 || i < -3 ? 1 : 3); dot(c, '#9aa3ad', x + i, y + 1 - Math.abs(i) * .4 * s); }
+      if (T > 2 && T < 6.8 && k < .28) for (let i = 0; i < 4; i++) dot(c, 'rgba(255,255,255,.8)', perch.x - 7 - i * .6 + Math.sin(i * 3) * 2, perch.y - 22 - k * 40 - i * 2); } },
+  // 8. funambule sur le fil, vers la gauche
+  funambule: { dur: 9.6, fly: 1,
+    up(b, p){ const T = p.t, x0 = pole.x - 18, x1 = Math.max(13, pole.x - 40); b.flip = -1;
+      if (T < .7) goTo(b, perch.x, perch.y, x0, wireY(x0) - 1, sg(T, 0, .7), 5); else if (T < 7.2){ const f = seg(T, .9, 5.4); b.x = lerp(x0, x1, f); b.y = wireY(b.x) - 1 - (Math.floor(T * 5) % 2 && T < 5.4 ? 1 : 0); }
+      else { b.flip = T < 8.5 ? 1 : -1; goTo(b, x1, wireY(x1) - 1, perch.x, perch.y, sg(T, 7.2, 8.5), 14); } },
+    pose(o, b, p, t){ const T = p.t; if (T < .7 || (T > 7.2 && T < 8.5)) return flap(o, t); if (T > 8.5) return; const panic = T > 5.4; o.wing = panic ? (Math.floor(t * 13) % 2 ? 'up' : 'down') : 'up'; o.rot = Math.sin(T * (panic ? 11 : 3.4)) * (panic ? .38 : .15); o.eye = panic ? 'wide' : 'open'; b.gx = 1; b.gy = 1; if (panic) o.beak = 2; } },
+  // 9. cochon pendu sous la traverse
+  pendu: { dur: 9.2, fly: 1,
+    up(b, p){ const T = p.t, x = pole.x + 12, y = pole.y + 6; if (T < .8){ b.flip = 1; goTo(b, perch.x, perch.y, x, y, sg(T, 0, .8), 7); } else if (T < 7.8){ b.flip = 1; b.x = x; b.y = y + (sg(T, .9, 1.6) - sg(T, 7, 7.7)) * 4; } else { b.flip = -1; goTo(b, x, y, perch.x, perch.y, sg(T, 7.8, 8.7), 8); } },
+    pose(o, b, p, t){ const T = p.t; if (T < .8 || (T > 7.8 && T < 8.7)) return flap(o, t); if (T > 8.7) return; const f = sg(T, .9, 1.6) - sg(T, 7, 7.7); o.rot = f * Math.PI + (f > .95 ? Math.sin(T * 2.4) * .22 : 0); o.pv = [0, 0]; o.eye = T > 4 && T < 5.2 ? 'happy' : 'open'; o.wing = T > 3 && T < 3.8 ? 'up' : f < .95 ? 'mid' : 'fold'; o.bob = 0; if (T > 5.2 && T < 6.6) o.beak = Math.floor(t * 8) % 2 ? 2 : 0; if (T > 5.2 && T < 6.6 && Math.random() < .015) note(b.x - 12, b.y + 14); } },
+  // 10. il lance la radio et il danse
+  danse: { dur: 9,
+    up(b, p){ const T = p.t, bt = T * 4.4; b.hop = T > .9 && T < 8 ? Math.round(Math.abs(Math.sin(bt / 2 * Math.PI)) * 3) : 0; b.x = perch.x + (T > .9 && T < 8 ? Math.round(Math.sin(bt / 4 * Math.PI) * 2) : 0); if (T > 1 && T < 8 && Math.random() < .011) note(pole.x - 19, pole.y - 4); },
+    end(b){ b.hop = 0; },
+    pose(o, b, p){ const T = p.t, k = Math.floor(T * 4.4); if (T < .9 || T > 8) return; o.rot = k % 2 ? .2 : -.16; o.wing = ['mid', 'fold', 'up', 'fold'][k % 4]; o.tail = k % 2; o.beak = k % 8 > 5 ? 2 : 0; },
+    wear(o, p){ if (p.t > .7 && p.t < 8.3) o.face = 'sunglasses'; },
+    front(c, b, p, t){ const T = p.t, y = lerp(-10, pole.y + 6, sg(T, 0, .6)) - sg(T, 8.2, 9) * (pole.y + 20), x = pole.x - 17, k = T > .9 && T < 8 && Math.floor(T * 4.4) % 2; dot(c, '#1d1411', x, y - 7 - k, 12, 7 + k); dot(c, '#ff5b2e', x + 1, y - 6 - k, 10, 5 + k); dot(c, '#ffd23f', x + 4, y - 6 - k, 4, 1); dot(c, '#1d1411', x + 1, y - 4 - k, 3, 3); dot(c, '#1d1411', x + 8, y - 4 - k, 3, 3); dot(c, k ? '#fbfbf7' : '#9aa3ad', x + 2, y - 3 - k); dot(c, k ? '#fbfbf7' : '#9aa3ad', x + 9, y - 3 - k); dot(c, '#5c6470', x + 1, y - 9 - k, 10, 1); dot(c, '#5c6470', x + 1, y - 8 - k); dot(c, '#5c6470', x + 10, y - 8 - k); } },
+  // 11. un ballon passe, il s'y accroche et décolle
+  ballon: { dur: 10.4, fly: 1, init(p){ p.c = pick([['#e23b3b', '#ff8a8a'], ['#3b6fd8', '#9cc0ff'], ['#ffd23f', '#fff0b0']]); },
+    up(b, p){ const T = p.t, H = Math.min(60, perch.y * .4), xx = perch.x - 10 + Math.sin((T - 2) * 1.3) * 5 * seg(T, 2, 3); b.flip = -1;
+      if (T < 2){ b.x = perch.x; b.y = perch.y; } else if (T < 6.8){ b.x = lerp(perch.x, xx, seg(T, 2, 3.4)); b.y = perch.y - sg(T, 2, 6.8) * H; p.x = b.x; p.y = b.y; }
+      else if (T < 7.4){ b.x = p.x; b.y = p.y + (T - 6.8) ** 2 * 70; p.y2 = b.y; } else { if (T < 9) b.flip = 1; goTo(b, p.x, p.y2 || b.y, perch.x, perch.y, sg(T, 7.4, 9), 10); } },
+    pose(o, b, p, t){ const T = p.t; if (T < 2){ b.gx = 1; b.gy = .8 - seg(T, 0, 1.6) * 1.8; } else if (T < 6.8){ o.feet = 'tuck'; o.rot = -.3 + Math.sin(T * 2) * .1; o.eye = T < 3 ? 'wide' : 'happy'; o.bob = 0; } else if (T < 7.4){ o.feet = 'tuck'; o.wing = 'up'; o.eye = 'wide'; o.beak = 2; } else if (T < 9) flap(o, t); else if (T < 9.8) o.fluff = 1; },
+    back(c, b, p){ const T = p.t; if (T > 6.8){ if (T < 7.3){ const f = T - 6.8; for (let i = 0; i < 10; i++) dot(c, p.c[i % 2], p.x - 7 + Math.cos(i * .63) * (4 + f * 34), p.y - 46 + Math.sin(i * .63) * (4 + f * 30) + f * f * 40, 2, 1); } return; }
+      const ax_ = b.x - 7, ay = b.y - 19, f = sg(T, 0, 2), x = lerp(-10, ax_, f) + Math.sin(T * 2) * 1.2 * (1 - f * .5), y = lerp(perch.y + 30, ay, f) - 27; for (let i = 0; i < 24; i++) dot(c, 'rgba(251,251,247,.9)', x + Math.sin(i * .35 + T * 2) * (1 - i / 24), y + 7 + i * .87);
+      c.fillStyle = '#2a1b16'; disc(c, x, y, 7.4); c.fillStyle = p.c[0]; disc(c, x, y, 6.4); dot(c, p.c[1], x - 3, y - 4, 2, 2); dot(c, p.c[1], x - 4, y - 2, 1, 2); dot(c, p.c[0], x - 1, y + 7, 3, 1); } },
+  // 12. il sort la longue-vue et surveille la page
+  longuevue: { dur: 7.6, wet: 1,
+    pose(o, b, p, t){ const T = p.t; o.spy = Math.round(sg(T, .3, 1) * 13 * (1 - sg(T, 6.8, 7.4))); if (o.spy > 2 && T < 6.6) o.rot = T < 4.8 ? Math.sin((T - 1) * 1.5) * .22 : -.05; if (T > 4.8 && T < 6){ o.tail = Math.floor(t * 9) % 2; } b.gx = 1; },
+    front(c, b, p){ if (p.t > 4.8 && p.t < 6){ const y = b.y - 33; dot(c, '#1d1411', b.x - 3, y - 1, 4, 10); dot(c, '#ffd23f', b.x - 2, y, 2, 5); dot(c, '#ffd23f', b.x - 2, y + 6, 2, 2); } } },
+};
+// ce qu'il tient dans le bec
+const HEX = { gd: '#2a7a40', grn: '#3faa5a', red: '#e23b3b', redl: '#ff6b6b', pink: '#f688b5', yel: '#ffd23f', or: '#f47d10', od: '#c95a08', wh: '#fbfbf7', gry: '#9aa3ad', ink: '#1d1411', pkd: '#d45a8b' };
+const ITEMS = { fleur: ['..ppp', '.pp.pp|y', '..ppp', '...g', '...g', '..gg'],
+  cerise: ['....G', '...g.g', '..g..g', '.RR..RR', '.Rr..Rr', '.RR..RR'], feuille: ['...o', '.o.o.o', '.ooOoo', '..oOo', '...O', '...O'], houx: ['.G...G', 'GgG.GgG', '.GGRGG', '...RRR', '...GR'], lettre: ['WWWWWWWW', 'WkWWWWkW', 'WWkWWkWW', 'WWWRRWWW', 'WWWWWWWW'] };
+const ICOL = { p: 'pink', y: 'yel', g: 'grn', G: 'gd', R: 'red', r: 'redl', o: 'or', O: 'od', W: 'wh', k: 'gry' };
+function item(put, k, x, y, dir, col){ const L = ITEMS[k]; if (!L) return; L.forEach((row, j) => { [...row.split('|')[0]].forEach((ch, i) => { if (ICOL[ch]) put(Math.round(x) + (i - 3), Math.round(y) + j, col(ICOL[ch])); }); }); if (k === 'fleur') put(Math.round(x), Math.round(y) + 1, col('yel')); }
+let recent = [];
+function choosePlay(d){ // les vols attendent que les bulles se taisent, pour ne pas les bousculer
+  const b = bird, x = wx(), F = fete(d) || {}, only = Q.get('act'); if (isNight(d) || Math.abs(b.x - perch.x) > 1 || Math.abs(b.y - perch.y) > 1) return null;
+  if (PLAYS[only]) return only; if (x.windy || x.storm) return null;
+  const quiet = chat.every(m => urgent(m._m)) && chatState === 'wait' && b.canFly, wet = x.rain || x.snow;
+  let L = Object.keys(PLAYS).filter(k => { const p = PLAYS[k]; return (quiet ? true : !p.fly) && (!wet || p.wet) && !(k === 'pendu' && F.obj) && !(x.fog && k === 'longuevue') && !(k === 'papillon' && x.cold && Math.random() < .7); });
+  const old = recent.slice(-Math.ceil(L.length / 2)); L = L.filter(k => !old.includes(k));   // jamais deux fois de suite la même chose
+  const fl = L.filter(k => PLAYS[k].fly); if (!L.length || Math.random() > (quiet ? .85 : .45)) return null;
+  return pick(quiet && fl.length && Math.random() < .75 ? fl : L); }
+function startPlay(k, d){ const b = bird, p = PLAYS[k]; b.pl = { k, t: 0 }; b.act = null; b.hop = 0; b.flip = -1; if (p.init) p.init(b.pl, d); recent.push(k); recent = recent.slice(-8); if (p.fly){ b.canFly = false; b.flyCd = 25; if (chatState === 'wait') chatT = Math.max(chatT, p.dur); } }
+function endPlay(){ const b = bird, p = PLAYS[b.pl.k]; if (p.end) p.end(b); b.pl = null; b.x = perch.x; b.y = perch.y; b.hop = 0; b.flip = -1; b.nextAct = rnd(1.5, 4); }
+
 // ================= déplacement de l'oiseau =================
 function updateBird(d, t, dt){
   const b = bird;
@@ -718,18 +857,21 @@ function updateBird(d, t, dt){
     b.t += dt; const P0 = b.from, P1 = b.to, dur = b.dur, f = clamp(b.t / dur, 0, 1), e = 1 - Math.pow(1 - f, 2.2);
     b.x = lerp(P0.x, P1.x, e); b.y = lerp(P0.y, P1.y, e) - Math.sin(f * Math.PI) * b.arc + Math.sin(b.t * 13) * (1 - f) * 1.2;
     b.flip = P1.x >= P0.x ? 1 : -1;
-    if (f >= 1){ b.state = 'perch'; b.x = P1.x; b.y = P1.y; b.landT = .35; b.flip = P1.flip || (Math.random() < .7 ? 1 : -1); b.nextAct = rnd(1.5, 3);
+    if (f >= 1){ b.state = 'perch'; b.x = P1.x; b.y = P1.y; b.landT = .35; b.flip = P1.flip || -1; b.away = 0; b.nextAct = rnd(1.5, 3);
       if (b.after){ const a = b.after; b.after = null; a(); } }
     return;
   }
   if (b.landT > 0) b.landT -= dt;
+  if (b.flyCd > 0 && (b.flyCd -= dt) <= 0) b.canFly = true;
+  if (b.pl){ b.pl.t += dt; const p = PLAYS[b.pl.k]; if (b.pl.t >= p.dur) endPlay(); else if (p.up) p.up(b, b.pl, dt); return; }
+  if (b.flip > 0 && !b.act && (b.away -= dt) <= 0) b.flip = -1;
   if (b.act){ b.actT += dt;
     if (b.act === 'hop' && b.actT > .05 && b.actT < .4) b.hop = Math.round(Math.sin((b.actT - .05) / .35 * Math.PI) * 4); else b.hop = 0;
-    if (b.act === 'turn' && b.actT > .1 && !b.turned){ b.flip = -b.flip; b.turned = true; }
+    if (b.act === 'turn' && b.actT > .1 && !b.turned){ b.flip = -b.flip; b.turned = true; b.away = rnd(1, 2.4); }
     if (b.act === 'sing' && Math.random() < dt * 3) fxs.push({ kind: 'note', x: b.x + 6 * b.flip, y: b.y - 20, t: 0, y0: 1 });
     if (b.actT > ACTDUR[b.act]){ b.act = null; b.turned = false; b.nextAct = rnd(1.5, 4.5); } }
-  else { b.nextAct -= dt; if (b.nextAct <= 0 && b.landT <= 0){ const a = chooseAct(d);
-    if (a === 'visit') goVisit(); else { b.act = a; b.actT = 0; } } }
+  else { b.nextAct -= dt; if (b.nextAct <= 0 && b.landT <= 0){ const pk = choosePlay(d), a = pk ? null : chooseAct(d);
+    if (pk) startPlay(pk, d); else if (a === 'visit') goVisit(); else { b.act = a; b.actT = 0; } } }
   const x = wx();
   if (isNight(d)){ if (Math.random() < dt * .6) fxs.push({ kind: 'zzz', x: b.x + 6 * b.flip, y: b.y - 20, t: 0, big: Math.random() < .5 }); }
   else if (x.cold && Math.random() < dt * .35) fxs.push({ kind: 'puff', x: b.x + 9 * b.flip, y: b.y - 14, t: 0, dir: b.flip });
@@ -737,19 +879,19 @@ function updateBird(d, t, dt){
 }
 const ACTDUR = { look: 1.6, tilt: 1.2, preen: 1.6, stretch: 1.3, flick: .6, hop: .5, sing: 2.2, fluff: 1.4, turn: .3, scratch: 1, yawn: 1.5, sip: 1.8, shiver: .7, sun: 3 };
 function goVisit(){ // petit tour sur le fil, puis retour au poteau
-  const b = bird, spot = Math.random() < .5 ? { x: pole.x - 15, y: pole.y + 3, flip: -1 } : { x: pole.x + 15, y: pole.y + 3, flip: 1 };
+  const b = bird, spot = Math.random() < .5 ? { x: pole.x - 15, y: pole.y + 3, flip: -1 } : { x: pole.x + 15, y: pole.y + 3, flip: -1 };
   b.state = 'fly'; b.t = 0; b.from = { x: b.x, y: b.y }; b.to = spot; b.dur = .9; b.arc = 6;
   b.after = () => { setTimeout(() => { if (b.state !== 'perch') return; b.state = 'fly'; b.t = 0; b.from = { x: b.x, y: b.y }; b.to = { x: perch.x, y: perch.y }; b.dur = .9; b.arc = 6; }, rnd(4000, 9000)); };
 }
-function arrive(){ const b = bird; b.state = 'arrive'; b.t = 0; const fromLeft = Math.random() < .6;
-  b.from = { x: fromLeft ? -14 : AW + 14, y: rnd(AH * .05, AH * .25) }; b.to = { x: perch.x, y: perch.y, flip: fromLeft ? 1 : -1 }; b.dur = 2.4; b.arc = 4; b.x = b.from.x; b.y = b.from.y; }
+function arrive(){ const b = bird; b.state = 'arrive'; b.t = 0; const fromLeft = Math.random() < .25;
+  b.from = { x: fromLeft ? -14 : AW + 14, y: rnd(AH * .05, AH * .25) }; b.to = { x: perch.x, y: perch.y, flip: -1 }; b.dur = 2.4; b.arc = 4; b.x = b.from.x; b.y = b.from.y; }
 
 // ================= interactions =================
 const mouse = { x: 0, y: 0, in: false };
 addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; }, { passive: true });
 document.addEventListener('mouseleave', () => mouse.in = false);
 cv.addEventListener('click', e => { const bx = e.clientX / S, by = e.clientY / S;
-  if (Math.abs(bx - bird.x) < 10 && by > bird.y - 24 && by < bird.y + 2 && bird.state === 'perch'){ bird.chirp = .6; bird.act = 'hop'; bird.actT = 0; silence = 4; if (chatState === 'wait') chatT = Math.min(chatT, .6); for (let i = 0; i < 2; i++) fxs.push({ kind: 'chirp', x: bird.x + (8 + i * 3) * bird.flip, y: bird.y - 22 - i * 2, t: 0 }); } });
+  if (Math.abs(bx - bird.x) < 10 && by > bird.y - 24 && by < bird.y + 2 && bird.state === 'perch'){ bird.chirp = .6; if (!bird.pl){ bird.act = 'hop'; bird.actT = 0; } silence = 4; if (chatState === 'wait') chatT = Math.min(chatT, .6); for (let i = 0; i < 2; i++) fxs.push({ kind: 'chirp', x: bird.x + (8 + i * 3) * bird.flip, y: bird.y - 22 - i * 2, t: 0 }); } });
 
 // ================= boucle =================
 let last = performance.now(), L_ = { day: 1, glow: 0 };
@@ -780,8 +922,10 @@ function frame(tm){
   updateBird(d, t, dt);
   const pose = birdPose(d, t, dt, L_), o = outfit(d);
   drawBird(pose, o, t, W.wind);
+  const pl = bird.pl, PL = pl && PLAYS[pl.k]; if (PL && PL.back) PL.back(fx, bird, pl, t);
   const by = Math.round(bird.y - bird.hop + (bird.state === 'perch' && bird.landT > 0 ? 1 : 0));
   fx.drawImage(bcv, Math.round(bird.x) - BO.x, by - BO.y);
+  if (PL && PL.front) PL.front(fx, bird, pl, t);
   // nuit : le premier plan s'assombrit, le lampadaire éclaire autour de lui
   const lampOn = night > .45 || x.fog || x.storm;
   if (night > .05){ fx.globalCompositeOperation = 'source-atop'; fx.fillStyle = `rgba(8,12,40,${night * .55})`; fx.fillRect(0, 0, AW, AH); fx.globalCompositeOperation = 'source-over'; }
@@ -807,7 +951,7 @@ function frame(tm){
   if (bird.talkT > 0) bird.talkT -= dt;
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { layout(); if (bird.state === 'perch'){ bird.x = perch.x; bird.y = perch.y; } });
+addEventListener('resize', () => { layout(); if (bird.pl) endPlay(); if (bird.state === 'perch'){ bird.x = perch.x; bird.y = perch.y; } });
 layout(); rebuild(); arrive();
 loadWeather(); loadEvents();
 setInterval(loadWeather, 10 * 60 * 1000); setInterval(loadEvents, 90 * 1000); setInterval(rebuild, 60 * 1000);
