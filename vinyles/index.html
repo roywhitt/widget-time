@@ -85,10 +85,10 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 /* ---------- vue collection : le bac plein, tous les disques serrés ---------- */
 #pack{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none;pointer-events:none}
 .col #pack{display:block}
-.col #stage{-webkit-mask-image:none;mask-image:none}
-.col #bac .fond,.col #bac .w{top:var(--bt);bottom:3%;-webkit-mask-image:none;mask-image:none}
-.col #bac .fond{background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.38) 14%,rgba(0,0,0,.38) 86%,rgba(0,0,0,.6))}
-.col #bac .back{top:calc(var(--bt) - var(--sz) * .07);height:calc(var(--sz) * .09)}
+#stage{-webkit-mask-image:none!important;mask-image:none!important}
+#w #bac .fond,#w #bac .w{top:var(--bt);bottom:3%;-webkit-mask-image:none;mask-image:none}
+#w #bac .fond{background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.38) 14%,rgba(0,0,0,.38) 86%,rgba(0,0,0,.6))}
+#w #bac .back{top:calc(var(--bt) - var(--sz) * .07);height:calc(var(--sz) * .09)}
 .col .rec.focus .face{box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 0 26px rgba(0,0,0,.75)}
 .col .rec .glow{display:none}
 .rec .shade{position:absolute;inset:0;pointer-events:none;opacity:0;backface-visibility:hidden}
@@ -99,7 +99,7 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 /* poignée découpée dans chaque paroi */
 #bac .w b{position:absolute;left:22%;right:22%;top:calc(50% - var(--sz) * .11);height:calc(var(--sz) * .22);border-radius:99px;background:#0c0b0a;box-shadow:inset 0 3px 5px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.06)}
 /* planche de devant, avec sa poignée : les disques sont « dans » le bac */
-#front{position:absolute;z-index:300;pointer-events:none;bottom:2.5%;height:calc(var(--sz) * .23);left:calc(var(--cx) - var(--sz) * .68);width:calc(var(--sz) * 1.36);border-radius:4px;
+#front{position:absolute;z-index:300;pointer-events:none;bottom:2.5%;height:calc(var(--sz) * .19);left:calc(var(--cx) - var(--sz) * .68);width:calc(var(--sz) * 1.36);border-radius:4px;
   background:radial-gradient(ellipse 30% 40% at 18% 70%,rgba(255,255,255,.07),transparent 70%),radial-gradient(ellipse 22% 30% at 86% 30%,rgba(0,0,0,.12),transparent 70%),repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 5px),linear-gradient(180deg,#ff6a3d,#ff5b2e 40%,#d9461f);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.18),0 -10px 24px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.45)}
 #front b{position:absolute;left:50%;top:24%;width:calc(var(--sz) * .3);height:calc(var(--sz) * .065);transform:translateX(-50%);border-radius:99px;background:#0c0b0a;box-shadow:inset 0 3px 6px rgba(0,0,0,.95),0 1px 0 rgba(255,255,255,.08)}
@@ -108,6 +108,10 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 /* étroit : la fiche passe sous la pile, la pile reste au centre */
 /* étroit : onglets en haut, filtres en ligne en bas, pas de fiche */
 .narrow #left{width:auto;right:16px;bottom:auto}
+.narrow #left{flex-direction:row;align-items:center;gap:12px}
+.narrow #ctrl{margin:0}
+.narrow #tabs{flex:none}
+.narrow #say{line-height:1.2;max-height:2.4em;overflow:hidden}
 .narrow #card{display:none}
 .narrow #ctrl{position:fixed;bottom:10px;left:12px;right:12px;flex-direction:row;flex-wrap:wrap;justify-content:center}
 .narrow #ctrl .pill,.narrow #ctrl #go{width:auto;margin:0}
@@ -281,27 +285,23 @@ function setStack(list, at){ LIST = list; target = at; focus = clamp(focus, 0, M
   card(); }
 function geom(){ const W = innerWidth, H = innerHeight, narrow = W < 640, R = document.documentElement;
   R.classList.toggle('narrow', narrow); R.classList.toggle('col', S.mode === 'col'); packSig = '';
-  if (S.mode === 'col'){ // le bac prend toute la hauteur, le disque regardé est au milieu
+  { // un seul bac, exactement le même dans les deux onglets : il prend toute la hauteur, le disque regardé est au milieu
     const sd = Math.round(clamp(W * .25, 190, 290)), x0 = narrow ? 0 : sd + 28, A = W - x0; R.style.setProperty('--side', sd + 'px');
-    BT = narrow ? 88 : 34;
-    SZ = Math.round(clamp(Math.min(narrow ? W * .62 : (A - 40) / 1.4, (H - BT) * .37), 80, 400));
-    BB = H * .975 - SZ * .23; CX = Math.round(narrow ? W / 2 : Math.max(x0 + SZ * .7, W - SZ * .7 - 40)); CY = Math.round((BT + BB) / 2);
+    BT = narrow ? 68 : 34;
+    SZ = Math.round(clamp(Math.min(((narrow ? W : A) - 28) / 1.38, (H - BT) * (narrow ? .45 : .46)), 80, 440));
+    BB = H * .975 - SZ * .19; CX = Math.round(x0 + A / 2); CY = Math.round((BT + BB) / 2);
     R.style.setProperty('--cx', CX + 'px'); R.style.setProperty('--cy', CY + 'px'); R.style.setProperty('--sz', SZ + 'px'); R.style.setProperty('--bt', BT + 'px');
-    return; }
-  const side = Math.round(clamp(W * .25, 190, 290)); R.style.setProperty('--side', side + 'px');
-  if (narrow){ R.style.setProperty('--cx', '50%'); R.style.setProperty('--cy', 'calc(50% - 4px)'); SZ = Math.round(clamp(Math.min(W * .62, (H - 130) / (LIST.length > 3 ? 2.3 : 2.1)), 80, 320)); R.style.setProperty('--sz', SZ + 'px'); return; }
-  const x0 = side + 28, A = W - x0;                               // espace libre à droite de la colonne
-  SZ = Math.round(clamp(Math.min((A - 40) / 1.32, (H - 36) / (LIST.length > 3 ? 2.3 : 2.1)), 90, 380));   // 1.32 : place pour le halo
-  R.style.setProperty('--cx', Math.round(Math.max(x0 + SZ * .66, W - SZ * .7 - 78)) + 'px'); R.style.setProperty('--cy', '50%'); R.style.setProperty('--sz', SZ + 'px'); }
+  }
+}
 let lastCard = -1, packSig = '', BT = 0, BB = 0, CX = 0, CY = 0;
 // ---- le bac plein : le disque regardé est à plat au centre, ses voisins s'entrouvrent, tout le reste est serré tranche contre tranche
-const NEAR = 6, FAN = [0, .1, .155, .19, .215, .235, .25];              // de combien dépassent les voisins (en part de pochette)
+const NEAR = 6, FAN = [0, .085, .13, .16, .182, .198, .21];             // de combien dépassent les voisins (en part de pochette)
 const fan = k => { if (k >= NEAR) return FAN[NEAR] * SZ; const i = Math.floor(k); return (FAN[i] + (FAN[i + 1] - FAN[i]) * (k - i)) * SZ; };
 let PU = 3, PD = 3;                                                     // épaisseur d'un disque, au-dessus et en dessous du centre
 const edge = rel => { const k = Math.abs(rel); return fan(k) + Math.max(0, k - NEAR) * (rel < 0 ? PU : PD); };
 function tickCol(){
   const N = LIST.length, room = CY - SZ / 2 - BT - fan(NEAR) - 3, room2 = BB - CY - SZ / 2 - fan(NEAR) + 3, mx = SZ * .03;
-  PU = clamp(room / Math.max(1, focus - NEAR), 2.2, mx); PD = clamp(room2 / Math.max(1, N - 1 - focus - NEAR), 2.2, mx);
+  PU = clamp(room / Math.max(1, focus - NEAR), 1.8, mx); PD = clamp(room2 / Math.max(1, N - 1 - focus - NEAR), 1.8, mx);
   const fi = Math.round(focus);
   for (const [id, n] of NODES){ const i = LIST.indexOf(n._r); if (i < 0 || Math.abs(i - focus) > NEAR + 1){ n.remove(); NODES.delete(id); } }
   for (let i = Math.max(0, Math.ceil(focus - NEAR - 1)); i <= Math.min(N - 1, focus + NEAR + 1); i++){
@@ -346,22 +346,22 @@ function tick(){
   if (S.mode === 'col'){ tickCol(); const f = Math.round(focus); if (f !== lastCard){ lastCard = f; card(); } $('rank').textContent = LIST.length ? `${f + 1} / ${LIST.length}` : ''; requestAnimationFrame(tick); return; }
   const H = stage.clientHeight, fi = Math.round(focus), N = LIST.length, spH = Math.max(3, SZ * .022);
   // angle de chaque disque : à plat au centre, de plus en plus incliné en s'éloignant
-  const ang = i => { const rel = i - focus; return Math.sign(rel) * Math.min(64, Math.abs(rel) * 64); };
+  const ang = i => { const rel = i - focus; return Math.sign(rel) * Math.min(70, Math.abs(rel) * 70); };
   const hgt = i => { const a = Math.abs(ang(i)) * Math.PI / 180; return SZ * Math.cos(a) + spH * Math.sin(a); };
   const lo = Math.max(0, Math.floor(focus) - 7), hi = Math.min(N - 1, Math.ceil(focus) + 7), Y = {};
-  Y[lo] = 0; for (let i = lo + 1; i <= hi; i++) Y[i] = Y[i - 1] + hgt(i - 1) / 2 + hgt(i) / 2 + SZ * .07;
+  Y[lo] = 0; for (let i = lo + 1; i <= hi; i++) Y[i] = Y[i - 1] + hgt(i - 1) / 2 + hgt(i) / 2 + SZ * .025;
   const f0 = clamp(Math.floor(focus), lo, hi), f1 = clamp(f0 + 1, lo, hi), Yf = N ? Y[f0] + (Y[f1] - Y[f0]) * (focus - f0) : 0;
   for (let i = 0; i < N; i++){
     const r = LIST[i], rel = i - focus, vis = i >= lo && i <= hi && Math.abs(rel) < 6.5;
     let n = NODES.get(r.id);
     if (!vis){ if (n){ n.remove(); NODES.delete(r.id); } continue; }
     if (!n){ n = makeNode(r); NODES.set(r.id, n); }
-    const a = ang(i), y = Y[i] - Yf, z = -Math.min(Math.abs(rel), 3) * 30;
+    const a = ang(i), y = Y[i] - Yf, z = 36 * Math.max(0, 1 - Math.abs(rel)) - Math.min(Math.abs(rel), 3) * 30;
     n.style.width = n.style.height = SZ + 'px'; n.style.marginLeft = n.style.marginTop = -SZ / 2 + 'px';
     n.style.transformOrigin = ''; n.querySelector('.shade').style.background = 'none';
     n.style.transform = `translate3d(0,${y.toFixed(1)}px,${z}px) rotateX(${a.toFixed(2)}deg)`;
     n.style.zIndex = 200 - Math.round(Math.abs(rel) * 10);
-    const op = clamp(1.3 - Math.abs(y) / (H * .6), 0, 1).toFixed(3); for (const ch of n.children) ch.style.opacity = ch.classList.contains('glow') ? '' : op;   // pas d'opacité sur le parent : ça aplatirait la 3D
+    const op = clamp(2.2 - Math.abs(y) / (H * .3), 0, 1).toFixed(3); for (const ch of n.children) ch.style.opacity = ch.classList.contains('glow') ? '' : op;   // pas d'opacité sur le parent : ça aplatirait la 3D
     n.classList.toggle('focus', i === fi);
     const sp = n.querySelectorAll('.spine'); sp[0].style.display = a < -1 ? 'flex' : 'none'; sp[1].style.display = a > 1 ? 'flex' : 'none';
     sp.forEach(s => s.style.height = spH + 'px');
