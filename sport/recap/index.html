@@ -20,7 +20,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 #lb span{position:absolute;transform:translateX(-50%);color:var(--mut);font-size:16px;white-space:nowrap;bottom:0;line-height:18px}#lb .now{color:#fff}
 #say{position:absolute;transform:translateX(-50%);color:var(--ink);background:var(--c1);padding:3px 9px;font-size:17px;white-space:nowrap}
 #tip{position:absolute;pointer-events:none;background:#0d0b10;border-left:4px solid var(--t);padding:7px 11px;font-size:17px;white-space:nowrap;display:none;z-index:3}#tip span{color:var(--mut)}
-@media(max-width:519px){#bar{right:2px}#bar button{flex:1;height:40px;padding:0 6px}#nav{flex:1 0 100%;justify-content:space-between}#bar .ar{flex:none;width:52px}#st b{font-size:15px}#st small{font-size:10px}#st div{font-size:16px}}
+.stack #bar{right:2px}.stack #bar button{flex:1;height:40px;padding:0 6px}.stack #nav{flex:1 0 100%;justify-content:space-between}.stack #bar .ar{flex:none;width:52px}.stack #st{gap:0;justify-content:space-between;right:4px;top:94px}
+.stack #st b,.mini #st b{font-size:15px}.stack #st small,.mini #st small{font-size:10px}.stack #st div,.mini #st div{font-size:16px}
+.mini #bar{right:2px;gap:4px;flex-wrap:nowrap}.mini #bar button{height:32px;padding:0 8px;font-size:17px}.mini #bar .ar{width:26px;padding:0}.mini #nav{flex:1;gap:2px;justify-content:space-between}.mini #per{min-width:0;font-size:17px;white-space:nowrap}
+.mini #st{top:42px;right:6px;gap:0;justify-content:space-between}.mini #lb span{font-size:14px;letter-spacing:-.2px}.mini #say{font-size:16px}
 </style></head><body><div id="w"><canvas id="c"></canvas><div id="bar"></div><div id="st"></div><div id="lb"></div><div id="say"></div><div id="tip" role="status"></div></div>
 <script>
 /* ===== Moteur pixel art : un squelette articulé, dessiné pixel par pixel ===== */
@@ -199,16 +202,16 @@ function equiv(kg){const e=EQ.find(e=>kg>=e[0]);if(!e)return'';const n=Math.roun
 const cv=$('c'),x=cv.getContext('2d'),man=document.createElement('canvas');man.width=200;man.height=130;const mx=man.getContext('2d');
 let S=2,CW=0,CH=0,C=[],hits=[],t0=0,hov=null,lay={},sig='';
 const css=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`,rect=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))};
-function layout(){const w=innerWidth,h=innerHeight,nar=w<520;S=nar?w/190:Math.max(1.4,Math.min(h/159,w/330));CW=Math.ceil(w/S);CH=Math.ceil(h/S);cv.width=CW;cv.height=CH;
-  const fl=CH-Math.ceil(22/S);lay=nar?{nar,fl,x0:2,x1:CW-2,top:fl-98,mx:CW/2,mf:fl-104}:{nar,fl,x0:3,x1:CW-128,top:Math.ceil(104/S),mx:CW-64,mf:fl}}
+function layout(){const w=innerWidth,h=innerHeight,nar=w<520&&h>=470,mini=w<520&&!nar;document.body.className=nar?'stack':mini?'mini':'';S=nar?w/190:mini?Math.min(1.5,w/268):Math.max(1.4,Math.min(h/159,w/330));CW=Math.ceil(w/S);CH=Math.ceil(h/S);cv.width=CW;cv.height=CH;
+  const fl=CH-Math.ceil(22/S);lay=nar?{nar,fl,x0:2,x1:CW-2,top:fl-98,mx:CW/2,mf:fl-104}:{nar,mini,fl,x0:mini?1:3,x1:CW-(mini?122:128),top:Math.ceil((mini?92:104)/S),mx:CW-64,mf:fl}}
 function render(drop){layout();C=cols();if(drop)t0=performance.now();
   $('bar').innerHTML=[['s','Semaine'],['m','Mois'],['a','Année']].map(([k,n])=>`<button data-m="${k}" aria-pressed="${V.m===k}">${n}</button>`).join('')+`<span id="nav"><button class="ar" data-g="-1" aria-label="Période précédente">‹</button><span id="per">${title()}</span><button class="ar" data-g="1" aria-label="Période suivante" ${range(V.m,V.at)[1]>Date.now()?'disabled':''}>›</button></span>`;
   const L=C.flatMap(c=>c.s),kg=L.reduce((a,l)=>a+l.kg,0),mn=L.reduce((a,l)=>a+l.min,0),p=inR(range(V.m,shift(V.m,V.at,-1))).length,k=streak(),d=L.length-p;
   const vs=p||L.length?d>0?`<em>+${d}</em> vs avant`:d<0?`${d} vs avant`:'comme avant':'';
-  $('st').innerHTML=`<div><b>${L.length}</b>séance${L.length>1?'s':''}${vs&&p&&!lay.nar?` · ${vs}`:''}</div><div><b>${kg>=1000?fr(kg/1000,1)+'<small> t</small>':fr(kg)+'<small> kg</small>'}</b>soulevé${kg>=1000?'es':'s'}</div><div><b>${mn>=60?Math.floor(mn/60)+'<small>h</small>'+String(mn%60).padStart(2,'0'):mn+'<small> min</small>'}</b>d’effort</div>${innerWidth>=640||lay.nar&&innerWidth>=350?`<div><b>${k}</b>sem. de suite</div>`:''}`;
-  if(lay.nar){$('st').style.cssText='gap:0;justify-content:space-between;right:4px;top:94px'}else $('st').style.cssText='';
-  const cw=(lay.x1-lay.x0)/C.length;$('lb').innerHTML=C.map((c,i)=>`<span class="${c.now?'now':''}" style="left:${(lay.x0+cw*(i+.5))*S}px">${lay.nar&&V.m!='m'?(V.m=='s'?c.l.slice(0,3):c.l.slice(0,1)):c.l}</span>`).join('');
-  const q=LOG.length?equiv(kg):'Prêt pour la première séance';$('say').textContent=q;$('say').style.display=q?'':'none';$('say').style.left=lay.mx*S+'px';$('say').style.top=lay.nar?'146px':'2px';tip(null)}
+  $('st').innerHTML=`<div><b>${L.length}</b>séance${L.length>1?'s':''}${vs&&p&&!lay.nar&&!lay.mini?` · ${vs}`:''}</div><div><b>${kg>=1000?fr(kg/1000,1)+'<small> t</small>':fr(kg)+'<small> kg</small>'}</b>soulevé${kg>=1000?'es':'s'}</div><div><b>${mn>=60?Math.floor(mn/60)+'<small>h</small>'+String(mn%60).padStart(2,'0'):mn+'<small> min</small>'}</b>d’effort</div>${innerWidth>=640||innerWidth>=350&&(lay.nar||lay.mini)?`<div><b>${k}</b>sem. de suite</div>`:''}`;
+  
+  const cw=(lay.x1-lay.x0)/C.length;$('lb').innerHTML=C.map((c,i)=>`<span class="${c.now?'now':''}" style="left:${(lay.x0+cw*(i+.5))*S}px">${lay.nar&&V.m!='m'?(V.m=='s'?c.l.slice(0,3):c.l.slice(0,1)):lay.mini?(V.m=='a'?c.l[0]:V.m=='s'?c.l[0]:c.l.replace(/ /g,'')):c.l}</span>`).join('');
+  const q=LOG.length?equiv(kg):'Prêt pour la première séance';$('say').textContent=q;$('say').style.display=q?'':'none';$('say').style.left=lay.mx*S+'px';$('say').style.top=lay.nar?'146px':lay.mini?Math.max(88,(lay.mf-112)*S-26)+'px':'2px';tip(null)}
 /* un disque de fonte vu de trois quarts : tranche + face du dessus */
 const ell=(cx,cy,rx,ry,c)=>{x.fillStyle=c;for(let j=-Math.floor(ry);j<=ry;j++){const w=Math.round(rx*Math.sqrt(Math.max(0,1-(j/(ry+.35))**2)));x.fillRect(cx-w,Math.round(cy)+j,w*2+1,1)}};
 function disc(cx,y,w,h,r,hi,ry){const rx=w/2,b=y+h,o=css(OL),sd=(e,c,a,z)=>{ell(cx,b,rx+e,ry+e,c);rect(cx-Math.round(rx+e),y,Math.round(rx+e)*2+1,b-y,c)};
@@ -217,7 +220,7 @@ function disc(cx,y,w,h,r,hi,ry){const rx=w/2,b=y+h,o=css(OL),sd=(e,c,a,z)=>{ell(
   ell(cx,y,rx,ry,css(r[3]));ell(cx,y,rx-1.6,Math.max(1,ry-1),css(r[2]));if(ry>2){ell(cx,y,rx*.62,ry*.6,css(r[1]));ell(cx,y,rx*.5,ry*.45,css(r[2]))}ell(cx,y,Math.max(2,rx*.2),Math.max(1,ry*.3),css(STEEL[2]));
   if(hi){x.globalAlpha=.3;sd(0,'#fff');ell(cx,y,rx,ry,'#fff');x.globalAlpha=1}}
 function piles(now){hits=[];const cw=(lay.x1-lay.x0)/C.length,room=lay.fl-lay.top-18,mxk=Math.max(4000,...LOG.map(l=>l.kg));
-  const hh=l=>V.m=='a'?4+Math.round(3*l.kg/mxk):13+Math.round(12*l.kg/mxk),ry=V.m=='a'?2:4,tall=Math.max(1,...C.map(c=>c.s.reduce((a,l)=>a+hh(l),0))),k=Math.min(1,room/tall);
+  const hh=l=>V.m=='a'?4+Math.round(3*l.kg/mxk):13+Math.round(12*l.kg/mxk),ry=V.m=='a'?2:4,tall=Math.max(1,...C.map(c=>c.s.reduce((a,l)=>a+hh(l),0))),k=Math.min(lay.mini&&V.m!='a'?1.35:1,room/tall);
   const pw=Math.min(V.m=='a'?16:V.m=='s'?30:36,cw-3);let order=0;const gap=Math.min(70,900/Math.max(1,C.reduce((a,c)=>a+c.s.length,0)));
   C.forEach((c,i)=>{const cx=Math.round(lay.x0+cw*(i+.5)),fut=c.a>Date.now(),hp=c.s.reduce((a,l)=>a+Math.max(3,Math.round(hh(l)*k)),0),ph=Math.max(V.m=='a'?26:52,hp+8);
     /* tige et socle */const st=fut?['#2a292e','#333238']:['#4b4a57','#a3a2ad'];rect(cx-1,lay.fl-ph,3,ph,st[0]);rect(cx,lay.fl-ph,1,ph,st[1]);rect(cx-1,lay.fl-ph-1,3,1,st[1]);rect(cx-pw*.36,lay.fl-2,pw*.72,2,st[0]);
