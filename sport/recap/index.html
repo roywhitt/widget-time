@@ -228,10 +228,20 @@ function piles(now){hits=[];const cw=(lay.x1-lay.x0)/C.length,room=lay.fl-lay.to
       if(q>=1)hits.push({x:cx-w/2,y,w,h,l});disc(cx,yy,w,h,DAYC[DAY[l.day][1]],hov===l,ry)});if(c.s.length&&(calm||now-t0>1200||order*gap+260<now-t0)){rect(cx-1,y-6,3,6,st[0]);rect(cx,y-6,1,6,st[1])};
     /* objectif : 3 séances par semaine, en pointillé */if(V.m=='m'&&c.b>Date.now())for(let g=c.s.length;g<3;g++){y-=17;for(let a=0;a<40;a++){const n=a/40*6.283;if(a%4<2)rect(cx+Math.cos(n)*pw*.44,y+8+Math.sin(n)*4,1,1,'#66626f')}}
     if(c.now){const b=Math.floor(now/400)%2;rect(cx-2,lay.fl-Math.max(ph,c.s.length?hp+16:0)-9-b,5,1,'#ff5b2e');rect(cx-1,lay.fl-Math.max(ph,c.s.length?hp+16:0)-8-b,3,1,'#ff5b2e');rect(cx,lay.fl-Math.max(ph,c.s.length?hp+16:0)-7-b,1,1,'#ff5b2e')}})}
+/* pause : casque sur les oreilles, il bat la mesure et boit à sa gourde */
+function chill(T){const bt=T/.62,ph=bt%1,nod=Math.exp(-ph*4),c=T%8,sip=c>3.4&&c<6.6?Math.min(1,(c-3.4)*1.7,(6.6-c)*1.7):0,d=sip*sip*(3-2*sip),gulp=d>.95?Math.sin(T*9)*.5:0,q=1-d,tap=ph<.45?0:.55*q;
+  bench(64,112,98);const sh=L([99,62+nod*1.1*q],[91,61],d),hu=dir([0,0],L([.2+.16*nod,-1],[-.34,-1],d)),leg2=[118,110];
+  side({hip:[86,88],sh,hu,foot:[109,111],foot2:leg2,toe:[1,-tap],hand:L([106,83],[106+gulp,53+gulp],d),hand2:[108,85],eb:1,
+    pre:z=>{const u=dir([86,88],sh),f=[-hu[1],hu[0]],h=add(add(add([86,88],u,27),u,5),hu,8.4),at=(a,b)=>add(add(h,f,a),hu,b);
+      for(let b=1;b<=10;b+=.5){const a=-1.4;for(let k=-1.6;k<=1.6;k+=.5){const p=at(a+k,b);put(Math.round(p[0]),Math.round(p[1]),Math.abs(k)>1.4?OL:STEEL[b>8?3:2])}}
+      const e=at(-1.4,-.6);blob([[e[0],e[1],3.7,e[0],e[1],3.7,DARK]]);blob([[e[0],e[1],2.3,e[0],e[1],2.3,DAYC.o]],false)},
+    post:w=>{const a=L(-1.45,-2.55,d),g=[Math.cos(a),Math.sin(a)],b=add(w,g,-4),t=add(w,g,6);blob([cap(b,t,3.3,3.3,DAYC.b)]);const m=add(w,g,-1),n=[-g[1],g[0]];for(let k=-3;k<=3;k++){const p=add(m,n,k);put(Math.round(p[0]),Math.round(p[1]),DAYC.b[3])}blob([cap(add(w,g,9),add(w,g,10.5),1.9,1.5,STEEL)])}});
+  for(let i=0;i<3;i++){const p=(T/3.6+i/3)%1,X=Math.round(116+p*20+Math.sin(p*9+i)*3+(i-1)*3),Y=Math.round(48-p*34),r=[DAYC.o,DAYC.p,DAYC.b][i],k=r[p>.8?1:p>.6?2:3];if(p<.04||p>.95)continue;
+    for(let y=0;y<7;y++)put(X+2,Y+y,k);for(const[a,b]of[[0,6],[1,6],[0,7],[1,7],[-1,7],[2,7],[-1,6]])put(X+a,Y+b,k);if(i==1){for(let a=2;a<8;a++){put(X+a,Y,k);put(X+a,Y+1,k)}for(let y=0;y<6;y++)put(X+7,Y+y,k);for(const[a,b]of[[4,5],[5,5],[6,5],[4,6],[5,6],[6,6],[7,6]])put(X+a,Y+b,k)}else{put(X+3,Y+1,k);put(X+4,Y+2,k);put(X+4,Y+3,k)}}}
 /* le personnage : barre chargée des séances de la semaine, muscles colorés sur 7 jours */
 function hero(now){const T=Math.floor(now/1e3*14)/14,w=inR([mon(Date.now()),plus(mon(Date.now()),7)]),wk=LOG.filter(l=>Date.now()-l.t<7*864e5),lastT=LOG.length?LOG[LOG.length-1].t:0;
   buf.fill(0);HOT={};EF=.75;ACC=DAYC.o;for(const l of wk)for(const z of DAY[l.day][3])HOT[z]=DAYC[DAY[l.day][1]];
-  if(!w.length){MOVES.repos.f(0,Date.now()-lastT>5*864e5?0:T);if(!calm)for(let i=0;i<3;i++){const p=(T*.5+i/3)%1,X=120+p*16+Math.sin(p*7)*2,Y=50-p*32,s=2+Math.round(p*2);if(Date.now()-lastT>5*864e5){for(let j=0;j<=s;j++){put(X+j,Y,STEEL[3]);put(X+j,Y+s,STEEL[3]);put(X+s-j,Y+j,STEEL[3])}}}}
+  if(!w.length)chill(calm?3:T);
   else{const e=calm?1:effort(T),y=L(53,25,e),by=y-2,win=w.length>=3;front({hip:[100,75+(1-e)*2],kn:[10,93],an:[13,111],hl:[77,y],hr:[123,y],el:-1,er:1,back:()=>{},post:()=>{rod(36,by,164,by,1.3);
       w.slice(0,6).forEach((l,i)=>{const r=DAYC[DAY[l.day][1]],h=14-i*1.4;for(const s of[-1,1])blob([[100+s*(37+i*5.4),by-h,2,100+s*(37+i*5.4),by+h,2,r]])});for(const s of[-1,1])blob([[100+s*31,by,1,100+s*31,by,2.2,STEEL]])}});
     if(win&&!calm)for(let i=0;i<26;i++){const X=40+(i*47)%120+Math.sin(T*2+i)*4,Y=(i*31+T*(18+i%5*5))%110,c=[DAYC.o[2],DAYC.p[2],DAYC.b[2],[255,210,63]][i%4];put(X,Y,c);put(X+1,Y,c)}}
