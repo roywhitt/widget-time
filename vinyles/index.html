@@ -59,6 +59,7 @@ html,body{height:100%;background:transparent;color:var(--ink);font-family:'Inter
 #card a{align-self:flex-start;margin-top:4px;font:600 12px 'Inter Tight';color:var(--acc);text-decoration:none}
 #card a:hover{text-decoration:underline}
 /* ---------- la pile ---------- */
+#say{transition:color .3s}.armed #say{color:#ffb39e}
 #stage{position:absolute;inset:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent),linear-gradient(to bottom,transparent,#000 36px,#000 calc(100% - 36px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,#000 calc(100% - 48px),transparent),linear-gradient(to bottom,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-composite:intersect;perspective:1500px;perspective-origin:var(--cx,50%) var(--cy,50%);overflow:hidden;touch-action:none;cursor:grab}
 #stage.drag{cursor:grabbing}
 .rec{position:absolute;left:var(--cx,50%);top:var(--cy,50%);transform-style:preserve-3d;will-change:transform}
@@ -372,7 +373,22 @@ function tick(){
 }
 // défilement : molette au-dessus de la pile, glisser, flèches
 let moved = false, dragY = null, dragF = 0;
-stage.addEventListener('wheel', e => { e.preventDefault(); target = clamp(target + Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60), 0, LIST.length - 1); clearTimeout(stage._sn); stage._sn = setTimeout(() => target = Math.round(target), 140); }, { passive: false });
+// le bac ne prend la molette que si la souris y reste posée 1 s (ou après un clic) : sinon c'est la page qui défile
+let armed = false, armT = null, lastW = 0;
+const setArmed = on => { clearTimeout(armT); armT = null; armed = on; document.documentElement.classList.toggle('armed', on); };
+const settle = () => { clearTimeout(armT); armT = setTimeout(() => setArmed(true), 1000); };
+document.addEventListener('mousemove', () => { if (!armed && !armT) settle(); });
+document.documentElement.addEventListener('mouseleave', () => setArmed(false));
+document.addEventListener('pointerdown', () => setArmed(true), true);
+// la page a défilé autour du bac : on repart en mode « page »
+let visR = -1; if (window.IntersectionObserver) new IntersectionObserver(([x]) => { if (visR >= 0 && Math.abs(x.intersectionRatio - visR) > .005){ if (armed) setArmed(false); else if (armT) settle(); } visR = x.intersectionRatio; }, { threshold: Array.from({ length: 101 }, (_, i) => i / 100) }).observe(document.body);
+let solo = false; try { solo = self === top; } catch (e) {}
+stage.addEventListener('wheel', e => {
+  if (!armed && !solo) return settle();
+  // arrivé au premier ou au dernier disque : un nouveau coup de molette rend la main à la page
+  const fresh = e.timeStamp - lastW > 250, end = e.deltaY > 0 ? target >= LIST.length - 1 : target <= 0; lastW = e.timeStamp;
+  if (end && fresh && !solo){ setArmed(false); return settle(); }
+  if (e.cancelable) e.preventDefault(); target = clamp(target + Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60), 0, LIST.length - 1); clearTimeout(stage._sn); stage._sn = setTimeout(() => target = Math.round(target), 140); }, { passive: false });
 stage.addEventListener('pointerdown', e => { dragY = e.clientY; dragF = target; moved = false; stage.setPointerCapture(e.pointerId); });
 stage.addEventListener('pointermove', e => { if (dragY == null) return; const d = (dragY - e.clientY) / (SZ * (S.mode === 'col' ? .14 : .45)); if (Math.abs(dragY - e.clientY) > 5){ moved = true; stage.classList.add('drag'); } target = clamp(dragF + d, 0, LIST.length - 1); });
 stage.addEventListener('pointerup', () => { dragY = null; stage.classList.remove('drag'); target = Math.round(target); setTimeout(() => moved = false, 0); });
