@@ -75,6 +75,12 @@ form .ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-siz
  #ctl{flex-wrap:wrap}#sets{flex:1 0 100%}#sets button{height:52px;max-width:none}.st,.st button{height:48px}.st button{width:48px}
  #go button{height:62px}#right{overflow:visible;flex:none}.row{min-height:52px}.jr{grid-template-columns:minmax(0,1fr)}form{grid-template-columns:1fr 1fr}
 }
+/* téléphone : tout tient dans la hauteur du bloc, c'est la page qui défile */
+@media(max-width:559px){
+ main{gap:6px}#left,#right{display:contents}main>*>*{flex:none}
+ #scene{flex:0 1 auto;min-height:96px}#go,#ctl{gap:6px}
+ .row{flex:1 0 42px;min-height:42px;max-height:62px;padding:2px 10px;gap:0 10px;line-height:1.05;align-content:center}
+}
 @media(prefers-reduced-motion:reduce){#sets .pop{animation:none}}
 </style></head><body class="o"><div id="app">
 <nav id="tabs" role="tablist"></nav>
