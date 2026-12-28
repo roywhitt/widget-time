@@ -47,6 +47,8 @@
     scrollbar-width: none;
   }
   body::-webkit-scrollbar { display: none; }
+  /* tant que la souris n'est pas restée posée 1 s, la molette fait défiler la page Notion */
+  html.pass { overflow: hidden; }
   ::selection { background: var(--select); }
 
   #board { display: flex; flex-direction: column; }
@@ -199,6 +201,25 @@
 </div>
 
 <script>
+(function(){
+  var root = document.documentElement, t = null, inFrame = true;
+  try { inFrame = self !== top; } catch (e) {}
+  if (!inFrame || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  function pass(on){ clearTimeout(t); t = null; root.classList.toggle('pass', on); }
+  function settle(){ clearTimeout(t); t = setTimeout(function(){ pass(false); }, 1000); }
+  function locked(){ return root.classList.contains('pass'); }
+  pass(true);
+  document.addEventListener('mousemove', function(){ if (locked() && !t) settle(); });
+  document.addEventListener('wheel', function(){ if (locked()) settle(); }, { passive: true });
+  document.addEventListener('pointerdown', function(){ pass(false); }, true);
+  root.addEventListener('mouseleave', function(){ pass(true); });
+  // la page a défilé autour du post-it : on repart en mode « page »
+  if (!window.IntersectionObserver) return;
+  var probe = document.createElement('i'), seen = -1, steps = []; for (var i = 0; i <= 100; i++) steps.push(i / 100);
+  probe.style.cssText = 'position:fixed;inset:0;pointer-events:none;visibility:hidden'; root.appendChild(probe);
+  new IntersectionObserver(function(e){ var x = e[0].intersectionRatio;
+    if (seen >= 0 && Math.abs(x - seen) > .005){ if (!locked()) pass(true); else if (t) settle(); } seen = x; }, { threshold: steps }).observe(probe);
+})();
 (() => {
   const params = new URLSearchParams(location.search);
   if (params.get('theme') === 'light') document.documentElement.classList.add('light');
