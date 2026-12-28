@@ -63,6 +63,7 @@ body.pane main{display:none}body.pane #pane{display:block}
 .ses{background:var(--c1);margin-bottom:5px;border-left:4px solid var(--t)}.ses summary{padding:10px;cursor:pointer;list-style:none;display:flex;gap:10px;justify-content:space-between}.ses summary b{flex:none}.ses summary span{color:var(--mut);text-align:right}
 .ses ul{margin:0;padding:0 10px 8px;list-style:none;font-size:18px}.ses li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:var(--mut)}.ses li b{color:var(--ink);font-weight:400}
 .ses button{margin:0 10px 10px;color:var(--mut);height:34px;text-decoration:underline;font-size:18px}
+#rc{display:block;width:100%;height:330px;border:0;margin-bottom:12px;background:transparent;color-scheme:dark}@media(max-width:559px){#rc{height:590px}}
 .empty{color:var(--mut);padding:14px 0;max-width:36ch}
 form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:680px}form label{font-size:16px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
 form .w{grid-column:1/-1}form .h{grid-column:span 2}form input,form select{height:42px;background:var(--c1);border:0;padding:0 10px;color:#fff;font-size:20px;width:100%;border-radius:0;appearance:none}
@@ -101,7 +102,7 @@ let ACC=DAYC.o,buf=new Uint8ClampedArray(W*H*4),bgbuf=null,HOT={},EF=0;
 const put=(x,y,c)=>{x=(x|0)+OX;y|=0;if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;buf[i]=c[0];buf[i+1]=c[1];buf[i+2]=c[2];buf[i+3]=255};
 const L=(a,b,t)=>Array.isArray(a)?a.map((v,i)=>v+(b[i]-v)*t):a+(b-a)*t;
 const mixR=(r,k)=>r.map((c,i)=>L(c,ACC[i],k));
-const hot=(r,z)=>HOT[z]?mixR(r,.18+.62*Math.round(EF*4)/4):r;
+const hot=(r,z)=>{const h=HOT[z];if(!h)return r;const k=.18+.62*Math.round(EF*4)/4;return h===1?mixR(r,k):r.map((c,i)=>L(c,h[i],k))};
 /* un groupe de capsules : contour commun puis volumes ombrés (lumière en haut à gauche) */
 function blob(ps,out=true){
   const each=(p,ex,f)=>{const[x1,y1,r1,x2,y2,r2]=p,m=Math.max(r1,r2)+ex+1,dx=x2-x1,dy=y2-y1,q=dx*dx+dy*dy||1e-6;
@@ -324,14 +325,12 @@ function tick(){const t=timer(),now=Date.now(),m=$('main'),b=!S.view&&!S.form&&e
   if(m.firstChild.textContent!==txt)m.firstChild.textContent=txt;
   const c=$('clock'),l=cur(S.day);c.className=rest?'rest':'';c.textContent=rest?mmss(left):work?(e.t?mmss(left):mmss((now-t.start)/1e3)):''}
 /* ---------- journal ---------- */
-function journal(){const L=logs(),mon=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x},w0=mon(Date.now()),N=16;
-  const wk=L.filter(l=>l.start>=+w0).length,mo=L.filter(l=>{const a=new Date(l.start),b=new Date;return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()}).length;
-  let st=0;for(let i=0;i<200;i++){const a=new Date(w0);a.setDate(a.getDate()-7*i);const z=new Date(a);z.setDate(z.getDate()+7);if(L.some(l=>l.start>=+a&&l.start<+z))st++;else if(i)break}
-  let cal='';for(let i=N-1;i>=0;i--)for(let j=0;j<7;j++){const d=new Date(w0);d.setDate(d.getDate()-7*i+j);const l=L.filter(x=>same(x.start,d));const c=l.map(x=>hexOf[colOf(x.day)]);cal+=`<i class="${same(d,Date.now())?'now':''}" title="${d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}${l.length?' : '+l.map(x=>DAYS.find(q=>q[0]===x.day)[1]).join(', '):''}" style="${c.length>1?`background:linear-gradient(135deg,${c[0]} 50%,${c[1]} 50%)`:c.length?'background:'+c[0]:''}"></i>`}
+function journal(){const L=logs();
   const nm={};for(const[d]of DAYS)for(const e of list(d)){nm[e.id+e.mv]=e.n;if(e.alt)nm[e.id+e.alt.mv]=e.alt.n}
   const open=[...document.querySelectorAll('.ses[open]')].map(x=>x.dataset.id);
-  $('pane').innerHTML=`<div class="jr"><div><div class="big"><div><b>${wk}/3</b>cette semaine</div><div><b>${mo}</b>ce mois-ci</div><div><b>${st}</b>semaine${st>1?'s':''} de suite</div></div><div class="cal">${cal}</div><div class="key">${DAYS.map(d=>`<span><i style="background:${hexOf[d[2]]}"></i>${d[1]}</span>`).join('')}</div></div><div>${L.length?L.slice(0,60).map(l=>{const q=Object.entries(l.sets).filter(x=>x[1].length),n=q.reduce((a,x)=>a+x[1].length,0),mn=Math.max(1,Math.round((last(l)-l.start)/6e4));
-   return`<details class="ses" data-id="${l.id}" ${open.includes(l.id)?'open':''} style="--t:${hexOf[colOf(l.day)]}"><summary><b>${DAYS.find(d=>d[0]===l.day)?.[1]||''}</b><span>${new Date(l.start).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})} · ${n} séries · ${mn} min</span></summary><ul>${q.map(([id,s])=>`<li><b>${esc(nm[id+s[0].mv]||MOVES[s[0].mv]?.n||'Exercice')}</b><span>${s.length} × ${s[0].s?mmss(s[0].r):s.every(x=>x.r===s[0].r)?s[0].r:s.map(x=>x.r).join('/')}${s[0].kg?` · ${fr(Math.max(...s.map(x=>x.kg)))} kg`:''}</span></li>`).join('')}</ul><button data-del="${l.id}">supprimer cette séance</button></details>`}).join(''):'<p class="empty">Tes séances s’ajouteront ici toutes seules dès la première série cochée.</p>'}</div></div>`}
+  if(!$('rc'))$('pane').innerHTML=`<iframe id="rc" title="Récap" src="recap/${esc(location.search)}"></iframe><div id="jl"></div>`;
+  $('jl').innerHTML=`${L.length?L.slice(0,60).map(l=>{const q=Object.entries(l.sets).filter(x=>x[1].length),n=q.reduce((a,x)=>a+x[1].length,0),mn=Math.max(1,Math.round((last(l)-l.start)/6e4));
+   return`<details class="ses" data-id="${l.id}" ${open.includes(l.id)?'open':''} style="--t:${hexOf[colOf(l.day)]}"><summary><b>${DAYS.find(d=>d[0]===l.day)?.[1]||''}</b><span>${new Date(l.start).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})} · ${n} séries · ${mn} min</span></summary><ul>${q.map(([id,s])=>`<li><b>${esc(nm[id+s[0].mv]||MOVES[s[0].mv]?.n||'Exercice')}</b><span>${s.length} × ${s[0].s?mmss(s[0].r):s.every(x=>x.r===s[0].r)?s[0].r:s.map(x=>x.r).join('/')}${s[0].kg?` · ${fr(Math.max(...s.map(x=>x.kg)))} kg`:''}</span></li>`).join('')}</ul><button data-del="${l.id}">supprimer cette séance</button></details>`}).join(''):'<p class="empty">Tes séances s’ajouteront ici toutes seules dès la première série cochée.</p>'}`}
 /* ---------- modifier / ajouter ---------- */
 function form(){const nw=S.form==='new',b=nw?{n:'',mv:'squat',s:4,r:12,kg:10,rest:60}:ex(),e=V(b);document.body.className=colOf(S.day)+' pane';
   $('pane').innerHTML=`<form id="fm"><label class="w">Exercice<input name="n" required maxlength="60" value="${esc(e.n)}"></label><label class="w">Animation<select name="mv">${Object.entries(MOVES).filter(x=>x[1].n).map(([k,m])=>`<option value="${k}" ${k===e.mv?'selected':''}>${m.n}</option>`).join('')}</select></label>
